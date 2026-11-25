@@ -1,0 +1,81 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, expect, it, vi } from 'vitest'
+import App from './App'
+import { ranked, type Result } from './transit'
+
+const hongdae: Result = {
+  destinationId: 'hongdae', status: 'OK', provider: 'MOCK', durationSeconds: 1220,
+  transferCount: 1, walkSeconds: 100,
+  legs: [{ mode: 'SUBWAY', lineName: '샘플 지하철', from: '서울역', to: '홍대입구역', durationSeconds: 1120 }],
+}
+const yeouido: Result = { ...hongdae, destinationId: 'yeouido', transferCount: 0, durationSeconds: 1230,
+  legs: [{ mode: 'BUS', lineName: '샘플 버스', from: '서울역', to: '여의도역', durationSeconds: 1130 }] }
+const failure = (id: string, status: Result['status']): Result => ({
+  destinationId: id, status, provider: 'MOCK', durationSeconds: null, transferCount: null, walkSeconds: null, legs: [],
+})
+const respond = (results: Result[]) => new Response(JSON.stringify({results}))
+afterEach(() => vi.unstubAllGlobals())
+
+it('submits the selected places once, sorts raw seconds and keeps the selected route open', async () => {
+  const user = userEvent.setup()
+  let finish!: (response: Response) => void
+  const fetcher = vi.fn(() => new Promise<Response>(resolve => { finish = resolve }))
+  vi.stubGlobal('fetch',fetcher)
+  render(<App/>)
+  await user.click(screen.getByRole('button',{name:'목적지 3 삭제'}))
+  await user.click(screen.getByRole('button',{name:'경로 비교하기'}))
+  expect(screen.getByRole('status')).toHaveTextContent('경로 비교 중')
+  expect(screen.getByRole('button',{name:'비교 중…'})).toBeDisabled()
+  expect(fetcher).toHaveBeenCalledWith('/api/route-comparisons', expect.objectContaining({method:'POST',
+    body: expect.stringContaining('"id":"yeouido"')}))
+  finish(respond([yeouido,hongdae]))
+  await screen.findByRole('heading',{name:'비교 결과'})
+  const cards = () => screen.getAllByRole('article')
+  expect(cards()[0]).toHaveTextContent('홍대입구역')
+  await user.click(within(cards()[0]).getByRole('button'))
+  const detail = () => screen.getByRole('region',{name:'홍대입구역 상세 경로'})
+  expect(detail()).toHaveTextContent('서울역 → 홍대입구역')
+  await user.click(screen.getByRole('button',{name:'환승 적은 순'}))
+  expect(cards()[0]).toHaveTextContent('여의도역')
+  expect(detail()).toHaveTextContent('샘플 지하철')
+  await user.click(within(cards()[0]).getByRole('button'))
+  expect(screen.getByRole('region',{name:'여의도역 상세 경로'})).toHaveTextContent('샘플 버스')
+  expect(screen.queryByRole('region',{name:'홍대입구역 상세 경로'})).toBeNull()
+  expect(fetcher).toHaveBeenCalledTimes(1)
+})
+
+it('keeps successful cards usable alongside no-route and timeout statuses', async () => {
+  const user = userEvent.setup()
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(respond([hongdae,failure('no-route','NO_ROUTE'),failure('timeout','UPSTREAM_TIMEOUT')])))
+  render(<App/>)
+  await user.selectOptions(screen.getByLabelText('목적지 2'),'no-route')
+  await user.selectOptions(screen.getByLabelText('목적지 3'),'timeout')
+  await user.click(screen.getByRole('button',{name:'경로 비교하기'}))
+  expect(await screen.findByText('경로 없음')).toBeVisible()
+  expect(screen.getByText('응답 시간 초과')).toBeVisible()
+  await user.click(within(screen.getByRole('article')).getByRole('button'))
+  expect(screen.getByRole('region',{name:'홍대입구역 상세 경로'})).toBeVisible()
+})
+
+it('prevents duplicates, incomplete submissions and adding more than five candidates', async () => {
+  const user = userEvent.setup()
+  const fetcher = vi.fn()
+  vi.stubGlobal('fetch',fetcher)
+  render(<App/>)
+  expect(within(screen.getByLabelText('목적지 1')).getByRole('option',{name:'서울역'})).toBeDisabled()
+  await user.click(screen.getByRole('button',{name:'목적지 추가'}))
+  await user.click(screen.getByRole('button',{name:'목적지 추가'}))
+  expect(screen.queryByRole('button',{name:'목적지 추가'})).toBeNull()
+  await user.click(screen.getByRole('button',{name:'경로 비교하기'}))
+  expect(screen.getByRole('alert')).toHaveTextContent('모두 선택')
+  expect(fetcher).not.toHaveBeenCalled()
+})
+
+it('keeps input order on exact ties and puts missing metrics last at their tie-breaker', () => {
+  const missing = {...hongdae, transferCount: null}
+  const noWalk = {...hongdae, walkSeconds: null}
+  const tie = {...hongdae, destinationId: 'tie'}
+  for (const sort of ['duration','transfers'] as const)
+    expect(ranked([missing,noWalk,tie,hongdae],sort)).toEqual([tie,hongdae,noWalk,missing])
+})

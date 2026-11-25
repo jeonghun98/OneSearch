@@ -1,0 +1,66 @@
+export interface Place { id: string; name: string; lng: number; lat: number }
+export const places: Place[] = [
+  { id: 'seoul', name: '서울역', lng: 126.9723, lat: 37.5559 },
+  { id: 'hongdae', name: '홍대입구역', lng: 126.9237, lat: 37.5572 },
+  { id: 'yeouido', name: '여의도역', lng: 126.9244, lat: 37.5216 },
+  { id: 'gangnam', name: '강남역', lng: 127.0276, lat: 37.4979 },
+  { id: 'sindorim', name: '신도림역', lng: 126.8913, lat: 37.5088 },
+  { id: 'yongsan', name: '용산역', lng: 126.9648, lat: 37.5298 },
+  { id: 'no-route', name: '샘플 외곽 정류장', lng: 126.84, lat: 37.61 },
+  { id: 'timeout', name: '샘플 지연 정류장', lng: 127.08, lat: 37.59 },
+  { id: 'error', name: '샘플 오류 정류장', lng: 127.09, lat: 37.54 },
+  { id: 'limited', name: '샘플 한도 정류장', lng: 127.10, lat: 37.51 },
+]
+export const placeById = new Map(places.map(place => [place.id, place]))
+export const failureLabels = {
+  NO_ROUTE: '경로 없음',
+  UPSTREAM_TIMEOUT: '응답 시간 초과',
+  UPSTREAM_ERROR: '경로 제공자 오류',
+  RATE_LIMITED: '조회 한도 초과',
+}
+export type Status = 'OK' | keyof typeof failureLabels
+export interface Leg {
+  mode: 'WALK' | 'BUS' | 'SUBWAY'
+  lineName: string | null
+  from: string
+  to: string
+  durationSeconds: number | null
+}
+export interface Result {
+  destinationId: string
+  status: Status
+  provider: string
+  durationSeconds: number | null
+  transferCount: number | null
+  walkSeconds: number | null
+  legs: Leg[]
+}
+export type Sort = 'duration' | 'transfers'
+export function ranked(results: Result[], sort: Sort) {
+  const keys = sort === 'duration'
+    ? ['durationSeconds', 'transferCount', 'walkSeconds'] as const
+    : ['transferCount', 'durationSeconds', 'walkSeconds'] as const
+  return results.filter(r => r.status === 'OK').sort((a, b) => {
+    for (const key of keys) {
+      const left = a[key] ?? Infinity
+      const right = b[key] ?? Infinity
+      if (left !== right) return left - right
+    }
+    return 0
+  })
+}
+export const minutes = (s: number | null) => s === null ? '정보 없음' : Math.ceil(s / 60) + '분'
+export async function compare(origin: Place, destinations: Place[]): Promise<Result[]> {
+  const response = await fetch('/api/route-comparisons', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ origin, destinations }),
+  })
+  if (!response.ok) {
+    if (response.status === 400) {
+      const error = await response.json()
+      throw new Error(error.message)
+    }
+    throw new Error('비교 서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.')
+  }
+  return (await response.json()).results
+}
