@@ -2,7 +2,9 @@ package kr.onesearch;
 
 import java.util.List;
 import java.util.Map;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.*;
 
@@ -19,10 +21,11 @@ class ComparisonController {
     record Comparison(List<Result> results) {}
 
     @PostMapping("/api/route-comparisons")
-    Comparison compare(@RequestBody ComparisonRequest request) {
+    ResponseEntity<Comparison> compare(@RequestBody ComparisonRequest request) {
         request.validate();
-        return new Comparison(request.destinations().stream()
+        var comparison = new Comparison(request.destinations().stream()
                 .map(destination -> compareOne(request.origin(), destination)).toList());
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(comparison);
     }
 
     private Result compareOne(Place origin, Place destination) {

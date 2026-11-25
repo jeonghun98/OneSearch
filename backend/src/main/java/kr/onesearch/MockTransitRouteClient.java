@@ -2,9 +2,11 @@ package kr.onesearch;
 
 import java.util.ArrayList;
 import java.util.List;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 @Component
+@ConditionalOnProperty(name = "onesearch.transit.provider", havingValue = "mock", matchIfMissing = true)
 class MockTransitRouteClient implements TransitRouteClient {
     public String provider() {
         return "MOCK";

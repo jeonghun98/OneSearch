@@ -11,7 +11,7 @@ interface TransitRouteClient {
 enum Status { OK, NO_ROUTE, UPSTREAM_TIMEOUT, UPSTREAM_ERROR, RATE_LIMITED }
 enum Mode { WALK, BUS, SUBWAY }
 
-record Leg(Mode mode, String lineName, String from, String to, int durationSeconds) {}
+record Leg(Mode mode, String lineName, String from, String to, Integer durationSeconds) {}
 
 record Route(int durationSeconds, Integer transferCount, Integer walkSeconds, List<Leg> legs) {
     private static final Comparator<Integer> KNOWN_FIRST = Comparator.nullsLast(Comparator.naturalOrder());

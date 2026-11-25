@@ -8,10 +8,11 @@ function Details({ result }: { result: Result }) {
   const name = placeById.get(result.destinationId)?.name
   return <section className="detail" aria-label={name + ' 상세 경로'}>
     <h3><Route size={16}/> 상세 경로</h3>
+    {result.legs.length === 0 && <p>상세 구간 정보 없음</p>}
     <ol>{result.legs.map((leg, index) => {
       const [label, Icon] = modes[leg.mode]
       return <li key={index}><span className={'leg-icon ' + leg.mode}><Icon size={16}/></span>
-        <div><strong>{leg.lineName ?? label}</strong><p>{leg.from} → {leg.to}</p></div>
+        <div><strong>{leg.lineName ?? label}</strong><p>{leg.from ?? '정보 없음'} → {leg.to ?? '정보 없음'}</p></div>
         <span>{minutes(leg.durationSeconds)}</span>
       </li>
     })}</ol>

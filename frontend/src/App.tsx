@@ -24,6 +24,10 @@ export default function App() {
   const [results, setResults] = useState<Result[] | null>(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const provider = results?.[0]?.provider
+  const modeLabel = provider === 'KAKAO' ? '카카오맵' : provider === 'MOCK' ? '샘플 모드' : '샘플 장소'
+  const notice = provider === 'KAKAO' ? '카카오맵 경로 · 조회 시점의 예상 소요 시간입니다'
+    : provider === 'MOCK' ? '샘플 경로 · 실제 교통정보가 아닙니다' : '서울의 샘플 장소를 선택해 비교할 수 있습니다'
   const output = useRef<HTMLDivElement>(null)
   const pending = useRef(false)
   const reset = () => { setResults(null); setError('') }
@@ -51,7 +55,7 @@ export default function App() {
     <header className="top"><div className="wrap top-inner">
       <span className="brand"><span className="logo"><Waypoints size={23}/></span>OneSearch</span>
       <span className="nav-item"><ArrowUpDown size={15}/>경로 비교</span>
-      <span className="sample"><FlaskConical size={14}/>샘플 모드</span>
+      <span className="sample">{provider === 'KAKAO' ? <MapPin size={14}/> : <FlaskConical size={14}/>} {modeLabel}</span>
     </div></header>
     <main className="wrap"><div className="intro">
       <div className="intro-symbol"><TrainFront size={19}/><span>대중교통</span></div>
@@ -76,7 +80,7 @@ export default function App() {
       {loading ? <section role="status" className="panel waiting"><LoaderCircle className="spin" size={32}/><h2>경로 비교 중</h2><p>목적지별 대중교통 경로를 조회하고 있습니다.</p></section>
         : results ? <Results results={results} origin={origin} destinations={destinations}/> : <Network origin={origin} destinations={destinations}/>}
     </div></div>
-    <p className="notice"><Info size={15}/> 샘플 경로 · 실제 교통정보가 아닙니다</p>
+    <p className="notice"><Info size={15}/> {notice}</p>
     </main>
   </>
 }

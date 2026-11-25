@@ -79,3 +79,23 @@ it('keeps input order on exact ties and puts missing metrics last at their tie-b
   for (const sort of ['duration','transfers'] as const)
     expect(ranked([missing,noWalk,tie,hongdae],sort)).toEqual([tie,hongdae,noWalk,missing])
 })
+
+it('labels Kakao results and displays missing details without inventing time or stop names', async () => {
+  const user = userEvent.setup()
+  const summary: Result = { ...yeouido, provider: 'KAKAO', transferCount: null, walkSeconds: null, legs: [] }
+  const partial: Result = { ...hongdae, provider: 'KAKAO', legs: [
+    { mode: 'WALK', lineName: null, from: null, to: '환승 정류장', durationSeconds: null },
+  ] }
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(respond([summary, partial])))
+  render(<App/>)
+  await user.click(screen.getByRole('button',{name:'목적지 3 삭제'}))
+  await user.click(screen.getByRole('button',{name:'경로 비교하기'}))
+  expect(await screen.findByText('카카오맵')).toBeVisible()
+  expect(screen.queryByText('샘플 경로 · 실제 교통정보가 아닙니다')).toBeNull()
+  await user.click(screen.getByRole('button',{name:/여의도역.*환승 정보 없음/}))
+  expect(screen.getByText('상세 구간 정보 없음')).toBeVisible()
+  await user.click(screen.getByRole('button',{name:/홍대입구역.*환승/}))
+  const detail = screen.getByRole('region',{name:'홍대입구역 상세 경로'})
+  expect(detail).toHaveTextContent('정보 없음 → 환승 정류장')
+  expect(within(detail).getByText('정보 없음',{exact:true})).toBeVisible()
+})
