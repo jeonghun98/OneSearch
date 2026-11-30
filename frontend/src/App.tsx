@@ -67,7 +67,7 @@ export default function App() {
     </form>
     <div className="output" ref={output} tabIndex={-1}>
       {loading ? <section role="status" className="panel waiting"><LoaderCircle className="spin" size={32}/><h2>경로 비교 중</h2><p>목적지별 대중교통 경로를 조회하고 있습니다.</p></section>
-        : results ? <Results results={results} origin={origin.id} destinations={chosen.map(p => p.id)} catalog={catalog}/> : <Network origin={origin.id} destinations={destinations.map(p => p?.id ?? '')}/>}
+        : results ? <Results results={results} origin={origin.id} destinations={chosen.map(p => p.id)} catalog={catalog}/> : <Network origin={origin} destinations={chosen}/>}
     </div></div>
     <p className="notice"><Info size={15}/> {notice}</p>
     </main>

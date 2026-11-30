@@ -50,6 +50,21 @@ JDK 17과 Node.js 22.12 이상, npm이 필요합니다. 검증에는 Node.js 24�
 | 전체 실패 | 샘플 외곽 정류장, 샘플 지연 정류장 | 목적지별 실패 사유를 표시합니다. |
 | 입력 오류 | ‘목적지 추가’ 후 새 칸을 비운 채 비교 | 누락된 선택을 안내합니다. 중복 장소는 선택지에서 비활성화됩니다. |
 
+## 서울시·카카오 비교 도구
+
+키 없이 비교 도구를 검증하려면 아래의 `./scripts/verify.sh`를 사용합니다. 루프백 서버에 보낸 동일한 좌표와 두 제공자의 합성 응답으로 측정 항목을 확인합니다.
+
+실제 검증은 두 서비스의 권한 및 HTTPS 접속 가능 여부를 확인하고 백엔드 환경에 `KAKAO_REST_API_KEY`와 `SEOUL_TRANSIT_API_KEY`(공공데이터포털 일반 인증키의 Decoding 값)를 준비한 뒤 진행합니다. 아래 명령은 서울역과 홍대입구역 좌표 한 쌍에 대해 각 제공자에 한 번씩 요청하는 **실제 호출**입니다. 루트에서 전체 검증으로 JAR을 만든 뒤 실행합니다.
+
+```sh
+ONESEARCH_TRANSIT_PROVIDER=kakao java -jar backend/target/onesearch-0.1.0.jar \
+  --spring.main.web-application-type=none --onesearch.study.enabled=true \
+  --onesearch.study.start-x=126.9723 --onesearch.study.start-y=37.5559 \
+  --onesearch.study.end-x=126.9237 --onesearch.study.end-y=37.5572
+```
+
+터미널의 `ONESEARCH_STUDY` 한 줄에 각 제공자의 상태·지연과 후보별 시간·환승·도보·상세 구간 제공 여부가 나옵니다. 서울시 `timeRaw`는 단위가 확인되지 않은 수치입니다. 카카오 `durationSeconds`와 크기를 직접 비교하지 마세요. 일반 웹 실행에서는 이 진단이 꺼져 있습니다.
+
 ## 검증
 
 프론트엔드에서 `npm ci`를 마친 뒤 저장소 루트에서 실행합니다.
