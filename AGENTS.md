@@ -5,3 +5,7 @@
 - 카카오 REST 키는 백엔드에서만 읽는다. 카카오 경로 응답을 캐시·저장하거나 원문을 로그에 남기지 않는다.
 - 입력·실패·정렬·상세 동작을 바꾸면 [화면 흐름과 API 계약](docs/onesearch.md)과 관련 테스트를 함께 갱신한다.
 - [README](README.md)의 설치·실행법과 샘플로 확인한다. 프론트에서 `npm ci` 후 루트에서 `./scripts/verify.sh`를 실행한다.
+
+## 단계 구현
+
+OneSearch의 단계 구현을 요청받으면 실제 planner, developer, qa 서브에이전트를 생성하고 [단계별 작업 절차](docs/agent-workflow.md)를 따른다. “다음 단계 진행해줘”도 이 요청이다. [진행 상태와 다음 단계](docs/onesearch.md)를 기준으로 시작한다.
