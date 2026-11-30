@@ -30,7 +30,7 @@ import org.springframework.context.annotation.Primary;
 import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-        "onesearch.transit.provider=kakao", "onesearch.kakao.timeout=2s", "KAKAO_REST_API_KEY=synthetic-test-token"
+        "onesearch.transit.provider=kakao", "onesearch.kakao.comparison-parallelism=1", "onesearch.kakao.timeout=2s", "KAKAO_REST_API_KEY=synthetic-test-token"
 })
 @Import(KakaoComparisonApiTest.StubConfiguration.class)
 class KakaoComparisonApiTest {
@@ -104,6 +104,35 @@ class KakaoComparisonApiTest {
             server.stop(0);
             executor.shutdownNow();
         }
+    }
+
+    @Test
+    void searchesNamesAndAddressesWithWgs84AndKeepsUpstreamErrorsDistinct() throws Exception {
+        String docs = """
+                {"documents":[{"id":"12","place_name":"검색 장소","address_name":"서울 합성로",
+                 "x":"126.91","y":"37.5"},{"x":"nan","y":"-", "place_name":"손상"}]}
+                """;
+        for (var type : List.of("keyword", "address")) {
+            stub.reply(200, docs);
+            String encoded = java.net.URLEncoder.encode("합성 & A+B", StandardCharsets.UTF_8);
+            var reply = search(type, encoded);
+            assertThat(reply.statusCode()).isEqualTo(200);
+            var place = json.readTree(reply.body()).path("places").get(0);
+            assertThat(place.path("lng").asDouble()).isEqualTo(126.91);
+            assertThat(place.path("name").asString()).isEqualTo(type.equals("keyword") ? "검색 장소" : "서울 합성로");
+            var call = stub.seen.get(stub.seen.size() - 1);
+            assertThat(call.uri().getPath()).isEqualTo("/v2/local/search/" + type + ".json");
+            assertThat(call.uri().getRawQuery()).contains("%26", "%2B");
+        }
+        stub.reply(429, "{}");
+        assertThat(search("keyword", "x").statusCode()).isEqualTo(429);
+        assertThat(search("invalid", "x").statusCode()).isEqualTo(400);
+        assertThat(stub.seen).hasSize(3);
+    }
+
+    private HttpResponse<String> search(String type, String encoded) throws Exception {
+        var uri = URI.create("http://127.0.0.1:" + port + "/api/places/search?type=" + type + "&query=" + encoded);
+        return HttpClient.newHttpClient().send(HttpRequest.newBuilder(uri).GET().build(), HttpResponse.BodyHandlers.ofString());
     }
 
     @BeforeEach

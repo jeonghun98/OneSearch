@@ -7,7 +7,20 @@ import org.springframework.stereotype.Component;
 
 @Component
 @ConditionalOnProperty(name = "onesearch.transit.provider", havingValue = "mock", matchIfMissing = true)
-class MockTransitRouteClient implements TransitRouteClient {
+class MockTransitRouteClient implements TransitRouteClient, PlaceSearch {
+    private static final List<FoundPlace> SAMPLES = List.of(
+            new FoundPlace("seoul", "서울역", 126.9723, 37.5559, "서울 중구 한강대로 405"),
+            new FoundPlace("hongdae", "홍대입구역", 126.9237, 37.5572, "서울 마포구 양화로"),
+            new FoundPlace("yeouido", "여의도역", 126.9244, 37.5216, "서울 영등포구 여의나루로"),
+            new FoundPlace("gangnam", "강남역", 127.0276, 37.4979, "서울 강남구 강남대로"),
+            new FoundPlace("sindorim", "신도림역", 126.8913, 37.5088, "서울 구로구 경인로"),
+            new FoundPlace("yongsan", "용산역", 126.9648, 37.5298, "서울 용산구 한강대로"));
+
+    public List<FoundPlace> search(String query, String type) {
+        return SAMPLES.stream().filter(place -> type.equals("address")
+                ? place.address().contains(query) : place.name().contains(query)).toList();
+    }
+
     public String provider() {
         return "MOCK";
     }

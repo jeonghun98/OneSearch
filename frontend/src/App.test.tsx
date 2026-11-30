@@ -99,3 +99,21 @@ it('labels Kakao results and displays missing details without inventing time or 
   expect(detail).toHaveTextContent('정보 없음 → 환승 정류장')
   expect(within(detail).getByText('정보 없음',{exact:true})).toBeVisible()
 })
+
+it('compares the coordinates selected from a name search and keeps the destination label', async () => {
+  const user = userEvent.setup()
+  const place = {id:'kakao:42',name:'검색 장소',lng:127.021,lat:37.54}
+  const fetcher = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({places:[{...place,address:'서울 합성로'}]})))
+    .mockResolvedValueOnce(respond([{...hongdae,destinationId:place.id,provider:'KAKAO'},yeouido]))
+  vi.stubGlobal('fetch',fetcher)
+  render(<App/>)
+  await user.click(screen.getByRole('button',{name:'목적지 3 삭제'}))
+  await user.click(screen.getByRole('button',{name:'목적지 1 검색'}))
+  await user.type(screen.getByLabelText('목적지 1 검색어'),'도서관')
+  await user.click(screen.getByRole('button',{name:'조회'}))
+  await user.click(await screen.findByRole('button',{name:'검색 장소 서울 합성로'}))
+  await user.click(screen.getByRole('button',{name:'경로 비교하기'}))
+  expect(JSON.parse(fetcher.mock.calls[1][1].body).destinations[0]).toEqual(place)
+  await user.click(await screen.findByRole('button',{name:/검색 장소.*샘플 지하철/}))
+  expect(screen.getByRole('region',{name:'검색 장소 상세 경로'})).toBeVisible()
+})

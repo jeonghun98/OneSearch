@@ -122,3 +122,9 @@ option { background: #22252e; color: white; }
   .dest-block { padding-top: 16px; margin-top: 15px; }
   .output { scroll-margin-top: 12px; }
 }
+.place-search { margin: 8px 0 12px; display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 5px; }
+.place-search :is(select,input,button) { padding: 8px; min-width: 0; color: inherit; background: #222631; border: 1px solid var(--edge); border-radius: 6px; }
+.place-search :is(p,ul) { grid-column: 1/-1; padding: 0; margin: 4px 0; font-size: .85rem; }
+.place-search ul { list-style: none; max-height: 220px; overflow-y: auto; }
+.place-search li button { display: grid; text-align: left; width: 100%; margin-top: 4px; }
+.place-search button:disabled { opacity: .55; }

@@ -2,6 +2,10 @@ package kr.onesearch;
 
 import java.util.List;
 import java.util.Map;
+import org.springframework.beans.factory.annotation.Value;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -12,7 +16,12 @@ import org.springframework.web.bind.annotation.*;
 class ComparisonController {
     private final TransitRouteClient client;
 
-    ComparisonController(TransitRouteClient client) {
+    private final int parallel;
+
+    ComparisonController(TransitRouteClient client,
+            @Value("${onesearch.kakao.comparison-parallelism:3}") int parallel) {
+        if (parallel < 1 || parallel > 5) throw new IllegalArgumentException("Comparison parallelism must be 1..5");
+        this.parallel = parallel;
         this.client = client;
     }
 
@@ -23,8 +32,12 @@ class ComparisonController {
     @PostMapping("/api/route-comparisons")
     ResponseEntity<Comparison> compare(@RequestBody ComparisonRequest request) {
         request.validate();
-        var comparison = new Comparison(request.destinations().stream()
-                .map(destination -> compareOne(request.origin(), destination)).toList());
+        var results = Flux.fromIterable(request.destinations())
+                .flatMapSequential(destination -> Mono.fromCallable(
+                                () -> compareOne(request.origin(), destination))
+                        .subscribeOn(Schedulers.boundedElastic()), parallel)
+                .collectList().block();
+        var comparison = new Comparison(results);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(comparison);
     }
 
