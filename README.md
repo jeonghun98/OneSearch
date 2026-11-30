@@ -54,13 +54,20 @@ JDK 17과 Node.js 22.12 이상, npm이 필요합니다. 검증에는 Node.js 24�
 
 키 없이 비교 도구를 검증하려면 아래의 `./scripts/verify.sh`를 사용합니다. 루프백 서버에 보낸 동일한 좌표와 두 제공자의 합성 응답으로 측정 항목을 확인합니다.
 
-실제 검증은 두 서비스의 권한 및 HTTPS 접속 가능 여부를 확인하고 백엔드 환경에 `KAKAO_REST_API_KEY`와 `SEOUL_TRANSIT_API_KEY`(공공데이터포털 일반 인증키의 Decoding 값)를 준비한 뒤 진행합니다. 아래 명령은 서울역과 홍대입구역 좌표 한 쌍에 대해 각 제공자에 한 번씩 요청하는 **실제 호출**입니다. 루트에서 전체 검증으로 JAR을 만든 뒤 실행합니다.
+실제 비교에는 카카오맵 사용 권한이 있는 REST 키와 공공데이터포털에서 [서울특별시_대중교통환승경로 조회 서비스](https://www.data.go.kr/data/15000414/openapi.do)의 활용 승인을 받은 인증키가 필요합니다. 백엔드 환경 변수 또는 Git에서 제외되는 `backend/.env`에 각각 `KAKAO_REST_API_KEY`, `SEOUL_TRANSIT_API_KEY`로 지정합니다. 서울시 키는 일반 인증키의 **Decoding 값**을 사용합니다. CLI가 요청에 넣을 때 URL 인코딩합니다.
+
+두 키와 권한, 서울시 HTTPS 연결이 준비되면 저장소 루트에서 전체 검증으로 JAR을 만든 뒤 아래 명령을 실행합니다. 카카오 소량 실측과 같은 WGS84 좌표이며 출발지는 장소명으로 검색한 서울역입니다. 함수 호출 한 줄마다 카카오와 서울시에 실제 요청을 한 번씩 보냅니다.
 
 ```sh
-ONESEARCH_TRANSIT_PROVIDER=kakao java -jar backend/target/onesearch-0.1.0.jar \
-  --spring.main.web-application-type=none --onesearch.study.enabled=true \
-  --onesearch.study.start-x=126.9723 --onesearch.study.start-y=37.5559 \
-  --onesearch.study.end-x=126.9237 --onesearch.study.end-y=37.5572
+compare_from_seoul() {
+  ONESEARCH_TRANSIT_PROVIDER=kakao java -jar backend/target/onesearch-0.1.0.jar \
+    '--spring.config.import=optional:file:./backend/.env[.properties]' \
+    --spring.main.web-application-type=none --onesearch.study.enabled=true \
+    --onesearch.study.start-x=126.97070335253385 --onesearch.study.start-y=37.55406888733184 \
+    --onesearch.study.end-x="$1" --onesearch.study.end-y="$2"
+}
+compare_from_seoul 126.923778562273 37.5568707448873  # 홍대입구역 2호선
+compare_from_seoul 126.924397990207 37.5217753947299  # 여의도역 5호선
 ```
 
 터미널의 `ONESEARCH_STUDY` 한 줄에 각 제공자의 상태·지연과 후보별 시간·환승·도보·상세 구간 제공 여부가 나옵니다. 서울시 `timeRaw`는 단위가 확인되지 않은 수치입니다. 카카오 `durationSeconds`와 크기를 직접 비교하지 마세요. 일반 웹 실행에서는 이 진단이 꺼져 있습니다.
