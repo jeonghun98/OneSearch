@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react'
 import { ArrowUpDown, FlaskConical, Info, LoaderCircle, MapPin, Plus, Search, TrainFront, Waypoints } from 'lucide-react'
-import { colors, Network } from './Network'
+import { colors } from './destinationMarkers'
+import { Network } from './Network'
 import { Results } from './Results'
 import { historyVenues, historyVenueSource } from './historyVenues'
 import { PlacePicker } from './PlacePicker'

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { destinationMarker } from './destinationMarkers'
 import { loadMaps, type Overlay } from './kakaoMaps'
 import type { Place } from './transit'
 
 interface Pin { id: string; content: HTMLElement; overlay: Overlay }
 
-export function KakaoMap({appKey, origin, destinations, selected, onSelect, children}: {
-  appKey: string; origin: Place; destinations: Place[]; selected?: string | null
+export function KakaoMap({appKey, origin, destinations, ranks, selected, onSelect, children}: {
+  appKey: string; origin: Place; destinations: Place[]; ranks?: ReadonlyMap<string, number>; selected?: string | null
   onSelect?: (id: string) => void; children: ReactNode
 }) {
   const host = useRef<HTMLDivElement>(null)
@@ -38,7 +39,7 @@ export function KakaoMap({appKey, origin, destinations, selected, onSelect, chil
         const interactive = i > 0 && !!onSelect
         const content = document.createElement(interactive ? 'button' : 'span')
         content.className = i ? 'map-pin' : 'map-pin origin-pin'
-        content.textContent = i ? String(i) : '출'
+        if (i === 0) content.textContent = '출'
         content.title = place.name
         content.setAttribute('aria-label', place.name + ' 위치')
         if (content instanceof HTMLButtonElement) {
@@ -67,13 +68,19 @@ export function KakaoMap({appKey, origin, destinations, selected, onSelect, chil
   }, [appKey, origin, destinations, onSelect])
 
   useEffect(() => {
-    for (const {id, content, overlay} of pins ?? []) {
+    if (!pins) return
+    for (const [index, {id, content, overlay}] of pins.entries()) {
+      if (index > 0) {
+        const {label, color} = destinationMarker(id, index - 1, ranks)
+        content.textContent = label
+        content.style.color = color
+      }
       if (content instanceof HTMLButtonElement) {
         content.setAttribute('aria-pressed', String(id === selected))
         overlay.setZIndex(id === selected ? 1 : 0)
       }
     }
-  }, [pins, selected])
+  }, [pins, ranks, selected])
 
   return <>
     <div className="map-frame">

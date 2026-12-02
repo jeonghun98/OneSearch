@@ -155,9 +155,9 @@ option { background: #22252e; color: white; }
 .map-frame .network-art { margin: 0; }
 .kakao-canvas { width: 100%; height: clamp(240px, 30vw, 350px); }
 .kakao-canvas.pending { position: absolute; inset: 0; visibility: hidden; }
-.map-pin { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #27324d; color: #fff; border: 2px solid white; box-shadow: 0 2px 6px #0006; font-weight: bold; }
+.map-pin { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #27324d; color: #fff; border: 2px solid currentColor; box-shadow: 0 2px 6px #0006; font-weight: bold; }
 .origin-pin { background: #5354aa; }
-.map-pin[aria-pressed="true"] { background: #155baf; outline: 3px solid #98cfff; }
+.map-pin[aria-pressed="true"] { outline: 3px solid currentColor; outline-offset: 2px; }
 .map-status { padding: 8px 16px; color: var(--muted); font-size: .82rem; }
 .destination-mode { width: 100%; min-height: 44px; padding: 8px 12px; margin-bottom: 18px; color: inherit; background: #22252e; border: 1px solid var(--edge); border-radius: 8px; }
 .exam-venues { padding: 0; margin: 0; list-style: none; }
