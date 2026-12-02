@@ -1,7 +1,9 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react'
 import { ArrowUpDown, FlaskConical, Info, LoaderCircle, MapPin, Plus, Search, TrainFront, Waypoints } from 'lucide-react'
-import { colors, Network } from './Network'
+import { colors } from './destinationMarkers'
+import { Network } from './Network'
 import { Results } from './Results'
+import { historyVenues, historyVenueSource } from './historyVenues'
 import { PlacePicker } from './PlacePicker'
 import { compare, places, type Place, type Result } from './transit'
 
@@ -9,7 +11,10 @@ export default function App() {
   const [origin, setOrigin] = useState<Place | null>(places[0])
   const [destinations, setDestinations] = useState(() => places.slice(1,4).map((place, key) => ({ key, place: place as Place | null })))
   const nextRow = useRef(destinations.length)
-  const chosen = useMemo(() => destinations.map(row => row.place).filter((p): p is Place => p !== null), [destinations])
+  const [historyExam, setHistoryExam] = useState(false)
+  const manualPlaces = useMemo(() => destinations.map(row => row.place).filter((p): p is Place => p !== null), [destinations])
+  const chosen = historyExam ? historyVenues : manualPlaces
+  const expectedCount = historyExam ? historyVenues.length : destinations.length
   const catalog = new Map((origin ? [origin, ...chosen] : chosen).map(p => [p.id,p]))
   const [results, setResults] = useState<Result[] | null>(null)
   const [error, setError] = useState('')
@@ -27,8 +32,12 @@ export default function App() {
     if (pending.current) return
     const from = origin
     const to = chosen
-    if (!from || to.length !== destinations.length || to.length < 2 || to.length > 5 ||
-      catalog.size !== destinations.length+1) {
+    if (from && to.some(p => p.id === from.id || (p.lng === from.lng && p.lat === from.lat))) {
+      setError('출발지가 후보 목적지와 같습니다. 다른 출발지를 선택해 주세요.')
+      return
+    }
+    if (!from || to.length !== expectedCount || to.length < 2 || to.length > 5 ||
+      catalog.size !== expectedCount+1) {
       setError('출발지와 서로 다른 후보 목적지 2~5곳을 모두 선택해 주세요.')
       return
     }
@@ -56,11 +65,27 @@ export default function App() {
       <fieldset disabled={loading}><legend className="sr">비교할 장소</legend>
         <div className="field-label">출발지</div>
         <PlacePicker label="출발지" value={origin} blocked={chosen} onChange={id => {reset(); setOrigin(id)}}/>
-        <div className="dest-block"><div className="field-label">후보 목적지 <small>{destinations.length} / 5</small></div>
-          <div className="fields">{destinations.map(({key, place},i) => <PlacePicker key={key} label={'목적지 '+(i+1)} value={place} blocked={[...catalog.values()].filter(p => p !== place)} color={colors[i]}
-            removable={destinations.length > 2 ? () => edit(destinations.filter((_,index) => index !== i)) : undefined}
-            onChange={value => edit(destinations.map((v,index) => index === i ? {key, place: value} : v))}/>)}</div>
-          {destinations.length < 5 && <button type="button" className="add" onClick={() => edit([...destinations,{key: nextRow.current++, place: null}])}><Plus size={15}/> 목적지 추가</button>}
+        <div className="dest-block">
+          <label htmlFor="destination-mode" className="field-label">목적지 설정</label>
+          <select id="destination-mode" className="destination-mode" value={historyExam ? 'history' : 'manual'}
+            onChange={event => {reset(); setHistoryExam(event.target.value === 'history')}}>
+            <option value="manual">직접 선택</option>
+            <option value="history">한국사능력검정시험</option>
+          </select>
+          {historyExam && <>
+            <h3 className="field-label">서울 시범 시험장 {historyVenues.length}곳</h3>
+            <ul className="exam-venues">{historyVenues.map(venue =>
+              <li key={venue.id}><strong>{venue.name}</strong><span>{venue.address}</span></li>)}</ul>
+            <p className="exam-source">회차별 개설 여부와 잔여석은 <a href={historyVenueSource}
+              target="_blank" rel="noopener noreferrer">공식 시험장 현황 및 원서접수</a>에서 확인하세요.</p>
+          </>}
+          <div hidden={historyExam}>
+            <div className="field-label">후보 목적지 <small>{destinations.length} / 5</small></div>
+            <div className="fields">{destinations.map(({key, place},i) => <PlacePicker key={key} label={'목적지 '+(i+1)} value={place} blocked={[...catalog.values()].filter(p => p !== place)} color={colors[i]}
+              removable={destinations.length > 2 ? () => edit(destinations.filter((_,index) => index !== i)) : undefined}
+              onChange={value => edit(destinations.map((v,index) => index === i ? {key, place: value} : v))}/>)}</div>
+            {destinations.length < 5 && <button type="button" className="add" onClick={() => edit([...destinations,{key: nextRow.current++, place: null}])}><Plus size={15}/> 목적지 추가</button>}
+          </div>
         </div>
         <button className="submit" type="submit">{loading ? <LoaderCircle className="spin" size={18}/> : <Search size={18}/>} {loading ? '비교 중…' : '경로 비교하기'}</button>
       </fieldset>
@@ -68,7 +93,7 @@ export default function App() {
     </form>
     <div className="output" ref={output} tabIndex={-1}>
       {loading ? <section role="status" className="panel waiting"><LoaderCircle className="spin" size={32}/><h2>경로 비교 중</h2><p>목적지별 대중교통 경로를 조회하고 있습니다.</p></section>
-        : results && origin ? <Results results={results} origin={origin.id} destinations={chosen.map(p => p.id)} catalog={catalog}/> : origin ? <Network origin={origin} destinations={chosen}/> : <section className="panel waiting"><MapPin size={28}/><h2>출발지를 선택해 주세요</h2></section>}
+        : results && origin ? <Results title={historyExam ? '서울 시범 시험장 비교 결과' : '비교 결과'} results={results} origin={origin.id} destinations={chosen.map(p => p.id)} catalog={catalog}/> : origin ? <Network origin={origin} destinations={chosen}/> : <section className="panel waiting"><MapPin size={28}/><h2>출발지를 선택해 주세요</h2></section>}
     </div></div>
     <p className="notice"><Info size={15}/> {notice}</p>
     </main>

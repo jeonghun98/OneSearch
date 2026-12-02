@@ -38,7 +38,7 @@ it('shares the SDK across views, fits selected coordinates and synchronizes over
   const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({
     results: ['hongdae','yeouido','gangnam'].map((id, index) => ({
       destinationId: id, provider: 'MOCK', status: index === 2 ? 'NO_ROUTE' : 'OK',
-      durationSeconds: 900 + index, transferCount: 2 - index, walkSeconds: 0, legs: [],
+      durationSeconds: 900 - index, transferCount: index, walkSeconds: 0, legs: [],
     })),
   })))
   vi.stubGlobal('fetch', fetcher)
@@ -54,10 +54,18 @@ it('shares the SDK across views, fits selected coordinates and synchronizes over
   await user.click(screen.getByRole('button',{name:'경로 비교하기'}))
   const map = within(await screen.findByLabelText('카카오 배경지도'))
   const marker = await map.findByRole('button',{name:'홍대입구역 위치'})
+  const hongdaeRank = () => within(screen.getByRole('button',{name:/홍대입구역.*환승/})).getByText(/^[12]$/)
+  expect(marker).toHaveTextContent(/^2$/)
+  expect(marker.style.color).toBe(hongdaeRank().style.color)
+  expect(map.getByRole('button',{name:'강남역 위치'})).toHaveTextContent('–')
+  expect(screen.getByRole('button',{name:'2 · 홍대입구역'})).toBeVisible()
   await user.click(marker)
   expect(screen.getByRole('region',{name:'홍대입구역 상세 경로'})).toBeVisible()
   await user.click(screen.getByRole('button',{name:'환승 적은 순'}))
   expect(marker).toHaveAttribute('aria-pressed','true')
+  expect(marker).toHaveTextContent(/^1$/)
+  expect(hongdaeRank()).toHaveTextContent(/^1$/)
+  expect(marker.style.color).toBe(hongdaeRank().style.color)
   await user.click(screen.getByRole('button',{name:/여의도역.*환승/}))
   expect(map.getByRole('button',{name:'여의도역 위치'})).toHaveAttribute('aria-pressed','true')
   await user.click(map.getByRole('button',{name:'강남역 위치'}))

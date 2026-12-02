@@ -131,11 +131,16 @@ it('keeps map marker, card and failure selection in sync through sorting', async
   expect(screen.getByRole('region',{name:'홍대입구역 상세 경로'})).toBeVisible()
   await user.click(screen.getByRole('button',{name:'환승 적은 순'}))
   expect(marker).toHaveAttribute('aria-pressed','true')
+  expect(marker.querySelector('text')).toHaveTextContent('2')
+  expect(screen.getByRole('button',{name:'2 · 홍대입구역'})).toBeVisible()
   await user.click(screen.getByRole('button',{name:/여의도역.*샘플 버스/}))
   expect(screen.getByRole('button',{name:'여의도역 위치'})).toHaveAttribute('aria-pressed','true')
   await user.click(screen.getByRole('button',{name:'강남역 위치'}))
   expect(screen.getByRole('button',{name:'강남역'})).toHaveAttribute('aria-pressed','true')
   expect(screen.queryByRole('region',{name:'여의도역 상세 경로'})).toBeNull()
+  await user.click(screen.getByRole('button',{name:'버스'}))
+  expect(marker.querySelector('text')).toHaveTextContent('–')
+  expect(screen.getByRole('button',{name:'1 · 여의도역'})).toBeVisible()
 })
 
 const matches = (places: object[]) => new Response(JSON.stringify({provider: 'MOCK', places}))
@@ -250,4 +255,36 @@ it('requires a transit leg for a single-mode filter and allows restoring all res
   expect(screen.getAllByText('조건에 맞는 경로 없음')).toHaveLength(2)
   await user.click(screen.getByRole('button', {name:'버스+지하철'}))
   expect(screen.getAllByRole('article')).toHaveLength(2)
+})
+
+it('compares the three history pilot venues from the selected origin and restores manual choices', async () => {
+  const user = userEvent.setup()
+  const fetcher = vi.fn().mockResolvedValue(respond([
+    {...hongdae, destinationId: 'history-bongyeong', durationSeconds: 2400},
+    {...yeouido, destinationId: 'history-magok-hani', durationSeconds: 1900},
+    failure('history-yanggang', 'UPSTREAM_TIMEOUT'),
+  ]))
+  vi.stubGlobal('fetch', fetcher)
+  render(<App/>)
+  await user.selectOptions(screen.getByLabelText('출발지 목록에서 선택'), 'yongsan')
+  await user.selectOptions(screen.getByLabelText('목적지 1 목록에서 선택'), 'sindorim')
+  await user.selectOptions(screen.getByLabelText('목적지 설정'), 'history')
+  expect(fetcher).not.toHaveBeenCalled()
+  expect(screen.getByRole('heading', {name:'서울 시범 시험장 3곳'})).toBeVisible()
+  await user.click(screen.getByRole('button', {name:'경로 비교하기'}))
+  const payload = JSON.parse(fetcher.mock.calls[0][1].body)
+  expect(payload.origin.id).toBe('yongsan')
+  expect(payload.destinations).toEqual([
+    {id:'history-bongyeong', name:'봉영여자중학교', lng:126.86019842592, lat:37.5092159752312},
+    {id:'history-magok-hani', name:'마곡하늬중학교', lng:126.820984775861, lat:37.5581678959806},
+    {id:'history-yanggang', name:'양강중학교', lng:126.849620267451, lat:37.5249101622153},
+  ])
+  expect(await screen.findByRole('heading', {name:'서울 시범 시험장 비교 결과'})).toBeVisible()
+  expect(screen.getAllByRole('article')[0]).toHaveTextContent('마곡하늬중학교')
+  expect(screen.getByText('응답 시간 초과')).toBeVisible()
+  await user.selectOptions(screen.getByLabelText('목적지 설정'), 'manual')
+  expect(screen.queryByRole('region', {name:'비교 결과'})).toBeNull()
+  expect(screen.getByLabelText('목적지 1 검색어')).toHaveValue('신도림역')
+  expect(screen.getByLabelText('출발지 검색어')).toHaveValue('용산역')
+  expect(fetcher).toHaveBeenCalledTimes(1)
 })
