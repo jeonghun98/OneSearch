@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 import App from './App'
@@ -47,15 +47,17 @@ it('submits the selected places once, sorts raw seconds and keeps the selected r
 
 it('keeps successful cards usable alongside no-route and timeout statuses', async () => {
   const user = userEvent.setup()
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(respond([hongdae,failure('no-route','NO_ROUTE'),failure('timeout','UPSTREAM_TIMEOUT')])))
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(respond([hongdae,failure('yeouido','NO_ROUTE'),failure('gangnam','UPSTREAM_TIMEOUT')])))
   render(<App/>)
-  await user.selectOptions(screen.getByLabelText('목적지 2'),'no-route')
-  await user.selectOptions(screen.getByLabelText('목적지 3'),'timeout')
   await user.click(screen.getByRole('button',{name:'경로 비교하기'}))
   expect(await screen.findByText('경로 없음')).toBeVisible()
   expect(screen.getByText('응답 시간 초과')).toBeVisible()
   await user.click(within(screen.getByRole('article')).getByRole('button'))
   expect(screen.getByRole('region',{name:'홍대입구역 상세 경로'})).toBeVisible()
+  const directions = screen.getByRole('link', {name:'카카오맵에서 길찾기'})
+  expect(decodeURIComponent(directions.getAttribute('href')!)).toBe(
+    'https://map.kakao.com/link/by/traffic/서울역,37.5559,126.9723/홍대입구역,37.5572,126.9237')
+
 })
 
 it('prevents duplicates, incomplete submissions and adding more than five candidates', async () => {
@@ -63,7 +65,8 @@ it('prevents duplicates, incomplete submissions and adding more than five candid
   const fetcher = vi.fn()
   vi.stubGlobal('fetch',fetcher)
   render(<App/>)
-  expect(within(screen.getByLabelText('목적지 1')).getByRole('option',{name:'서울역'})).toBeDisabled()
+  expect(screen.queryByRole('option',{name:/샘플/})).toBeNull()
+  expect(within(screen.getByLabelText('목적지 1 목록에서 선택')).getByRole('option',{name:'서울역'})).toBeDisabled()
   await user.click(screen.getByRole('button',{name:'목적지 추가'}))
   await user.click(screen.getByRole('button',{name:'목적지 추가'}))
   expect(screen.queryByRole('button',{name:'목적지 추가'})).toBeNull()
@@ -108,7 +111,7 @@ it('compares the coordinates selected from a name search and keeps the destinati
   vi.stubGlobal('fetch',fetcher)
   render(<App/>)
   await user.click(screen.getByRole('button',{name:'목적지 3 삭제'}))
-  await user.click(screen.getByRole('button',{name:'목적지 1 검색'}))
+  await user.clear(screen.getByLabelText('목적지 1 검색어'))
   await user.type(screen.getByLabelText('목적지 1 검색어'),'도서관')
   await user.click(screen.getByRole('button',{name:'조회'}))
   await user.click(await screen.findByRole('button',{name:'검색 장소 서울 합성로'}))
@@ -133,4 +136,118 @@ it('keeps map marker, card and failure selection in sync through sorting', async
   await user.click(screen.getByRole('button',{name:'강남역 위치'}))
   expect(screen.getByRole('button',{name:'강남역'})).toHaveAttribute('aria-pressed','true')
   expect(screen.queryByRole('region',{name:'여의도역 상세 경로'})).toBeNull()
+})
+
+const matches = (places: object[]) => new Response(JSON.stringify({provider: 'MOCK', places}))
+
+it('compares the chosen branch of a same-name place and invalidates edits before another POST', async () => {
+  const user = userEvent.setup()
+  const cafe = {id:'west',name:'샘플카페',lng:126.92,lat:37.55}
+  const address = '서울 마포구 서교동 340'
+  const fetcher = vi.fn()
+    .mockResolvedValueOnce(matches([{...cafe,id:'east',lng:127.05,address:'서울 강남구 테헤란로'},
+      {...cafe,address}]))
+    .mockResolvedValueOnce(respond([hongdae,yeouido]))
+  vi.stubGlobal('fetch', fetcher)
+  render(<App/>)
+  const origin = screen.getByRole('textbox',{name:'출발지 검색어'})
+  await user.clear(origin)
+  await user.type(origin,'샘플카페{enter}')
+  await user.click(await screen.findByRole('button',{name:'샘플카페 '+address}))
+  expect(screen.getByText(address)).toBeVisible()
+  const submit = screen.getByRole('button',{name:'경로 비교하기'})
+  await user.click(submit)
+  expect(JSON.parse(fetcher.mock.calls[1][1].body).origin).toEqual(cafe)
+  await screen.findByRole('heading',{name:'비교 결과'})
+  await user.type(origin,'2')
+  await user.click(submit)
+  expect(screen.queryByRole('heading',{name:'비교 결과'})).toBeNull()
+  expect(screen.getByRole('alert')).toHaveTextContent('모두 선택')
+  await user.selectOptions(screen.getByLabelText('출발지 목록에서 선택'),'seoul')
+  await user.type(screen.getByLabelText('목적지 2 검색어'),'2')
+  await user.click(submit)
+  expect(screen.getByRole('alert')).toHaveTextContent('모두 선택')
+  expect(fetcher).toHaveBeenCalledTimes(2)
+})
+
+it.each([200,502])('ignores a superseded search resolving with HTTP %s', async status => {
+  const user = userEvent.setup()
+  let resolveOld!: (value: Response) => void
+  const fetcher = vi.fn()
+    .mockImplementationOnce(() => new Promise<Response>(resolve => { resolveOld = resolve }))
+    .mockResolvedValueOnce(matches([{id:'new',name:'새 장소',lng:126.92,lat:37.55,address:'서울 도로'}]))
+  vi.stubGlobal('fetch',fetcher)
+  render(<App/>)
+  const input = screen.getByLabelText('목적지 1 검색어')
+  await user.clear(input)
+  await user.type(input,'이전{enter}')
+  expect(screen.getByRole('status')).toHaveTextContent('검색 중')
+  await user.clear(input)
+  await user.type(input,'다음{enter}')
+  expect(await screen.findByRole('button',{name:'새 장소 서울 도로'})).toBeVisible()
+  await act(async () => resolveOld(status === 200 ? matches([]) : new Response(null,{status})))
+  expect(screen.queryByRole('status')).toBeNull()
+  expect(screen.getByRole('button',{name:'새 장소 서울 도로'})).toBeVisible()
+})
+
+it('keeps a draft on its own row after removing a sibling and distinguishes empty results from errors', async () => {
+  const user = userEvent.setup()
+  const fetcher = vi.fn().mockResolvedValueOnce(matches([])).mockResolvedValueOnce(new Response(null,{status:502}))
+  vi.stubGlobal('fetch',fetcher)
+  render(<App/>)
+  await user.clear(screen.getByLabelText('목적지 2 검색어'))
+  await user.type(screen.getByLabelText('목적지 2 검색어'),'강남대로')
+  await user.selectOptions(screen.getByLabelText('목적지 2 검색 유형'),'address')
+  await user.click(screen.getByLabelText('목적지 1 삭제'))
+  expect(screen.getByLabelText('목적지 1 검색어')).toHaveValue('강남대로')
+  await user.click(screen.getByRole('button',{name:'조회'}))
+  expect(await screen.findByText('검색 결과 없음')).toBeVisible()
+  const url = new URL(fetcher.mock.calls[0][0], 'http://localhost')
+  expect(url.searchParams.get('type')).toBe('address')
+  expect(url.searchParams.get('query')).toBe('강남대로')
+  await user.click(screen.getByRole('button',{name:'조회'}))
+  expect(await screen.findByText('장소를 검색할 수 없습니다.')).toBeVisible()
+  expect(screen.queryByText('검색 결과 없음')).toBeNull()
+})
+
+it('ranks the fastest matching routes, including access walks, without refetching', async () => {
+  const user = userEvent.setup()
+  const walk = {...hongdae.legs[0], mode: 'WALK' as const, lineName: null}
+  const subway = {...hongdae, durationSeconds: 2400, legs: [walk, ...hongdae.legs]}
+  const bus = {...hongdae, durationSeconds: 1800, legs: [...yeouido.legs, walk]}
+  const mixed = {...hongdae, legs: [...hongdae.legs, ...yeouido.legs], alternatives: [bus, subway]}
+  const fetcher = vi.fn().mockResolvedValue(respond([mixed, yeouido, failure('gangnam', 'UPSTREAM_TIMEOUT')]))
+  vi.stubGlobal('fetch', fetcher)
+  render(<App/>)
+  await user.click(screen.getByRole('button', {name:'경로 비교하기'}))
+  const card = (await screen.findAllByRole('article'))[0]
+  await user.click(within(card).getByRole('button'))
+  await user.click(screen.getByRole('button', {name:'버스'}))
+  expect(screen.getAllByRole('article')[1]).toBe(card)
+  expect(card).toHaveTextContent('30분')
+  expect(card).toHaveTextContent('샘플 버스')
+  expect(card).not.toHaveTextContent('샘플 지하철')
+  await user.click(screen.getByRole('button', {name:'지하철'}))
+  expect(screen.getAllByRole('article')).toEqual([card])
+  expect(card).toHaveTextContent('40분')
+  expect(card).toHaveTextContent('샘플 지하철')
+  expect(screen.getByText('조건에 맞는 경로 없음')).toBeVisible()
+  expect(screen.getByText('응답 시간 초과')).toBeVisible()
+  await user.click(screen.getByRole('button', {name:'버스+지하철'}))
+  expect(screen.getAllByRole('article')[0]).toBe(card)
+  expect(card).toHaveTextContent('샘플 지하철 · 샘플 버스')
+  expect(fetcher).toHaveBeenCalledTimes(1)
+})
+
+it('requires a transit leg for a single-mode filter and allows restoring all results', async () => {
+  const user = userEvent.setup()
+  const walking = {...hongdae, legs: [{...hongdae.legs[0], mode: 'WALK' as const}]}
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(respond([walking, {...yeouido, legs: []}])))
+  render(<App/>)
+  await user.click(screen.getByRole('button', {name:'경로 비교하기'}))
+  await user.click(await screen.findByRole('button', {name:'버스'}))
+  expect(screen.queryByRole('article')).toBeNull()
+  expect(screen.getAllByText('조건에 맞는 경로 없음')).toHaveLength(2)
+  await user.click(screen.getByRole('button', {name:'버스+지하철'}))
+  expect(screen.getAllByRole('article')).toHaveLength(2)
 })

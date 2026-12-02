@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useMemo, useRef, useState, type FormEvent } from 'react'
 import { ArrowUpDown, FlaskConical, Info, LoaderCircle, MapPin, Plus, Search, TrainFront, Waypoints } from 'lucide-react'
 import { colors, Network } from './Network'
 import { Results } from './Results'
@@ -6,21 +6,22 @@ import { PlacePicker } from './PlacePicker'
 import { compare, places, type Place, type Result } from './transit'
 
 export default function App() {
-  const [origin, setOrigin] = useState(places[0])
-  const [destinations, setDestinations] = useState<(Place | null)[]>(places.slice(1,4))
-  const chosen = destinations.filter((p): p is Place => p !== null)
-  const catalog = new Map([origin, ...chosen].map(p => [p.id,p]))
+  const [origin, setOrigin] = useState<Place | null>(places[0])
+  const [destinations, setDestinations] = useState(() => places.slice(1,4).map((place, key) => ({ key, place: place as Place | null })))
+  const nextRow = useRef(destinations.length)
+  const chosen = useMemo(() => destinations.map(row => row.place).filter((p): p is Place => p !== null), [destinations])
+  const catalog = new Map((origin ? [origin, ...chosen] : chosen).map(p => [p.id,p]))
   const [results, setResults] = useState<Result[] | null>(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const provider = results?.[0]?.provider
   const modeLabel = provider === 'KAKAO' ? '카카오맵' : provider === 'MOCK' ? '샘플 모드' : '장소 선택'
   const notice = provider === 'KAKAO' ? '카카오맵 경로 · 조회 시점의 예상 소요 시간입니다'
-    : provider === 'MOCK' ? '샘플 경로 · 실제 교통정보가 아닙니다' : '목록에서 선택하거나 검색으로 장소를 추가하세요.'
+    : provider === 'MOCK' ? '샘플 경로 · 실제 교통정보가 아닙니다' : '장소명이나 주소를 입력한 뒤 검색 결과에서 장소를 선택하세요.'
   const output = useRef<HTMLDivElement>(null)
   const pending = useRef(false)
   const reset = () => { setResults(null); setError('') }
-  const edit = (next: (Place | null)[]) => { reset(); setDestinations(next) }
+  const edit = (next: typeof destinations) => { reset(); setDestinations(next) }
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (pending.current) return
@@ -56,10 +57,10 @@ export default function App() {
         <div className="field-label">출발지</div>
         <PlacePicker label="출발지" value={origin} blocked={chosen} onChange={id => {reset(); setOrigin(id)}}/>
         <div className="dest-block"><div className="field-label">후보 목적지 <small>{destinations.length} / 5</small></div>
-          <div className="fields">{destinations.map((place,i) => <PlacePicker key={i+'-'+(place?.id ?? '')} label={'목적지 '+(i+1)} value={place} blocked={[origin,...chosen.filter(p => p !== place)]} color={colors[i]}
+          <div className="fields">{destinations.map(({key, place},i) => <PlacePicker key={key} label={'목적지 '+(i+1)} value={place} blocked={[...catalog.values()].filter(p => p !== place)} color={colors[i]}
             removable={destinations.length > 2 ? () => edit(destinations.filter((_,index) => index !== i)) : undefined}
-            onChange={value => edit(destinations.map((v,index) => index === i ? value : v))}/>)}</div>
-          {destinations.length < 5 && <button type="button" className="add" onClick={() => edit([...destinations,null])}><Plus size={15}/> 목적지 추가</button>}
+            onChange={value => edit(destinations.map((v,index) => index === i ? {key, place: value} : v))}/>)}</div>
+          {destinations.length < 5 && <button type="button" className="add" onClick={() => edit([...destinations,{key: nextRow.current++, place: null}])}><Plus size={15}/> 목적지 추가</button>}
         </div>
         <button className="submit" type="submit">{loading ? <LoaderCircle className="spin" size={18}/> : <Search size={18}/>} {loading ? '비교 중…' : '경로 비교하기'}</button>
       </fieldset>
@@ -67,7 +68,7 @@ export default function App() {
     </form>
     <div className="output" ref={output} tabIndex={-1}>
       {loading ? <section role="status" className="panel waiting"><LoaderCircle className="spin" size={32}/><h2>경로 비교 중</h2><p>목적지별 대중교통 경로를 조회하고 있습니다.</p></section>
-        : results ? <Results results={results} origin={origin.id} destinations={chosen.map(p => p.id)} catalog={catalog}/> : <Network origin={origin} destinations={chosen}/>}
+        : results && origin ? <Results results={results} origin={origin.id} destinations={chosen.map(p => p.id)} catalog={catalog}/> : origin ? <Network origin={origin} destinations={chosen}/> : <section className="panel waiting"><MapPin size={28}/><h2>출발지를 선택해 주세요</h2></section>}
     </div></div>
     <p className="notice"><Info size={15}/> {notice}</p>
     </main>

@@ -110,14 +110,21 @@ class KakaoComparisonApiTest {
     void searchesNamesAndAddressesWithWgs84AndKeepsUpstreamErrorsDistinct() throws Exception {
         String docs = """
                 {"documents":[{"id":"12","place_name":"검색 장소","address_name":"서울 합성로",
-                 "x":"126.91","y":"37.5"},{"x":"nan","y":"-", "place_name":"손상"}]}
+                 "road_address_name":"도로명 키워드","road_address":{"address_name":"도로명 주소"},
+                 "x":"126.91","y":"37.5"},
+                 {"id":"13","place_name":"검색 장소","address_name":"서울 지번","road_address_name":"",
+                 "road_address":null,"address":{"address_name":"상세 지번"},"x":"126.92","y":"37.51"},{"x":"nan","y":"-", "place_name":"손상"}]}
                 """;
         for (var type : List.of("keyword", "address")) {
             stub.reply(200, docs);
             String encoded = java.net.URLEncoder.encode("합성 & A+B", StandardCharsets.UTF_8);
             var reply = search(type, encoded);
             assertThat(reply.statusCode()).isEqualTo(200);
-            var place = json.readTree(reply.body()).path("places").get(0);
+            var places = json.readTree(reply.body()).path("places");
+            assertThat(places.size()).isEqualTo(2);
+            var place = places.get(0);
+            assertThat(place.path("address").asString()).isEqualTo(type.equals("keyword") ? "도로명 키워드" : "도로명 주소");
+            assertThat(places.get(1).path("address").asString()).isEqualTo(type.equals("keyword") ? "서울 지번" : "상세 지번");
             assertThat(place.path("lng").asDouble()).isEqualTo(126.91);
             assertThat(place.path("name").asString()).isEqualTo(type.equals("keyword") ? "검색 장소" : "서울 합성로");
             var call = stub.seen.get(stub.seen.size() - 1);
@@ -164,12 +171,15 @@ class KakaoComparisonApiTest {
         assertThat(rows).extracting(ComparisonController.Result::destinationId).containsExactly("a", "b", "c");
         assertThat(rows).extracting(ComparisonController.Result::provider).containsOnly("KAKAO");
         for (var failed : rows.subList(0, 2)) {
+            assertThat(failed.alternatives()).isEmpty();
             assertThat(failed.legs()).isEmpty();
             assertThat(failed.durationSeconds()).isNull();
             assertThat(failed.walkSeconds()).isNull();
             assertThat(failed.transferCount()).isNull();
         }
         var success = rows.get(2);
+        assertThat(success.alternatives()).containsExactly(new Route(310, 0, null, List.of()));
+        assertThat(stub.seen).hasSize(3);
         assertThat(success.durationSeconds()).isEqualTo(301);
         assertThat(success.transferCount()).isEqualTo(1);
         assertThat(success.walkSeconds()).isEqualTo(40);
@@ -211,6 +221,7 @@ class KakaoComparisonApiTest {
         assertThat(rows.get(1).walkSeconds()).isZero();
         assertThat(rows.get(1).legs().get(0).lineName()).isNull();
         assertThat(rows.get(2).legs()).isEmpty();
+        assertThat(rows.get(2).alternatives()).isEmpty();
         assertThat(rows.get(2).walkSeconds()).isNull();
     }
 
@@ -265,5 +276,6 @@ class KakaoComparisonApiTest {
         assertThat(row.status()).isEqualTo(Status.OK);
         assertThat(row.durationSeconds()).isEqualTo(900);
         assertThat(row.transferCount()).isEqualTo(1);
+        assertThat(row.alternatives()).containsExactly(new Route(900, null, null, List.of()), new Route(901, 0, null, List.of()));
     }
 }

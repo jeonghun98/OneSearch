@@ -26,7 +26,7 @@ class ComparisonController {
     }
 
     record Result(String destinationId, Status status, String provider, Integer durationSeconds,
-                  Integer transferCount, Integer walkSeconds, List<Leg> legs) {}
+                  Integer transferCount, Integer walkSeconds, List<Leg> legs, List<Route> alternatives) {}
     record Comparison(List<Result> results) {}
 
     @PostMapping("/api/route-comparisons")
@@ -43,14 +43,14 @@ class ComparisonController {
 
     private Result compareOne(Place origin, Place destination) {
         var lookup = client.find(origin, destination);
-        var best = lookup.routes().stream().min(Route.FASTEST);
-        if (lookup.status() == Status.OK && best.isPresent()) {
-            var route = best.get();
+        if (lookup.status() == Status.OK && !lookup.routes().isEmpty()) {
+            var routes = lookup.routes().stream().sorted(Route.FASTEST).toList();
+            var route = routes.get(0);
             return new Result(destination.id(), Status.OK, client.provider(), route.durationSeconds(),
-                    route.transferCount(), route.walkSeconds(), route.legs());
+                    route.transferCount(), route.walkSeconds(), route.legs(), routes.subList(1, routes.size()));
         }
         var status = lookup.status() == Status.OK ? Status.NO_ROUTE : lookup.status();
-        return new Result(destination.id(), status, client.provider(), null, null, null, List.of());
+        return new Result(destination.id(), status, client.provider(), null, null, null, List.of(), List.of());
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

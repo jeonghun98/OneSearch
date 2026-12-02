@@ -14,7 +14,12 @@ class MockTransitRouteClient implements TransitRouteClient, PlaceSearch {
             new FoundPlace("yeouido", "여의도역", 126.9244, 37.5216, "서울 영등포구 여의나루로"),
             new FoundPlace("gangnam", "강남역", 127.0276, 37.4979, "서울 강남구 강남대로"),
             new FoundPlace("sindorim", "신도림역", 126.8913, 37.5088, "서울 구로구 경인로"),
-            new FoundPlace("yongsan", "용산역", 126.9648, 37.5298, "서울 용산구 한강대로"));
+            new FoundPlace("yongsan", "용산역", 126.9648, 37.5298, "서울 용산구 한강대로"),
+            new FoundPlace("coex", "코엑스", 127.0591, 37.5126, "서울 강남구 영동대로 513"),
+            new FoundPlace("cafe-east", "샘플카페", 127.056, 37.508, "서울 강남구 테헤란로 401"),
+            new FoundPlace("cafe-west", "샘플카페", 126.921, 37.552, "서울 마포구 서교동 340"),
+            new FoundPlace("school", "샘플학교", 127.043, 37.501, "서울 강남구 역삼로 200"),
+            new FoundPlace("hospital", "샘플병원", 126.947, 37.562, "서울 서대문구 신촌로 180"));
 
     public List<FoundPlace> search(String query, String type) {
         return SAMPLES.stream().filter(place -> type.equals("address")

@@ -1,4 +1,4 @@
-export interface Place { id: string; name: string; lng: number; lat: number }
+export interface Place { id: string; name: string; lng: number; lat: number; address?: string }
 export const places: Place[] = [
   { id: 'seoul', name: '서울역', lng: 126.9723, lat: 37.5559 },
   { id: 'hongdae', name: '홍대입구역', lng: 126.9237, lat: 37.5572 },
@@ -6,10 +6,6 @@ export const places: Place[] = [
   { id: 'gangnam', name: '강남역', lng: 127.0276, lat: 37.4979 },
   { id: 'sindorim', name: '신도림역', lng: 126.8913, lat: 37.5088 },
   { id: 'yongsan', name: '용산역', lng: 126.9648, lat: 37.5298 },
-  { id: 'no-route', name: '샘플 외곽 정류장', lng: 126.84, lat: 37.61 },
-  { id: 'timeout', name: '샘플 지연 정류장', lng: 127.08, lat: 37.59 },
-  { id: 'error', name: '샘플 오류 정류장', lng: 127.09, lat: 37.54 },
-  { id: 'limited', name: '샘플 한도 정류장', lng: 127.10, lat: 37.51 },
 ]
 export const placeById = new Map(places.map(place => [place.id, place]))
 export const failureLabels = {
@@ -26,14 +22,17 @@ export interface Leg {
   to: string | null
   durationSeconds: number | null
 }
-export interface Result {
-  destinationId: string
-  status: Status
-  provider: string
+export interface RouteSummary {
   durationSeconds: number | null
   transferCount: number | null
   walkSeconds: number | null
   legs: Leg[]
+}
+export interface Result extends RouteSummary {
+  destinationId: string
+  status: Status
+  provider: string
+  alternatives?: RouteSummary[]
 }
 export type Sort = 'duration' | 'transfers'
 export function ranked(results: Result[], sort: Sort) {
@@ -51,9 +50,10 @@ export function ranked(results: Result[], sort: Sort) {
 }
 export const minutes = (s: number | null) => s === null ? '정보 없음' : Math.ceil(s / 60) + '분'
 export async function compare(origin: Place, destinations: Place[]): Promise<Result[]> {
+  const location = ({id, name, lng, lat}: Place) => ({id, name, lng, lat})
   const response = await fetch('/api/route-comparisons', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ origin, destinations }),
+    body: JSON.stringify({ origin: location(origin), destinations: destinations.map(location) }),
   })
   if (!response.ok) {
     if (response.status === 400) {
