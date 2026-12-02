@@ -22,8 +22,8 @@ export type Status = 'OK' | keyof typeof failureLabels
 export interface Leg {
   mode: 'WALK' | 'BUS' | 'SUBWAY'
   lineName: string | null
-  from: string
-  to: string
+  from: string | null
+  to: string | null
   durationSeconds: number | null
 }
 export interface Result {

@@ -122,3 +122,18 @@ option { background: #22252e; color: white; }
   .dest-block { padding-top: 16px; margin-top: 15px; }
   .output { scroll-margin-top: 12px; }
 }
+.place-search { margin: 8px 0 12px; display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 5px; }
+.place-search :is(select,input,button) { padding: 8px; min-width: 0; color: inherit; background: #222631; border: 1px solid var(--edge); border-radius: 6px; }
+.place-search :is(p,ul) { grid-column: 1/-1; padding: 0; margin: 4px 0; font-size: .85rem; }
+.place-search ul { list-style: none; max-height: 220px; overflow-y: auto; }
+.place-search li button { display: grid; text-align: left; width: 100%; margin-top: 4px; }
+.place-search button:disabled { opacity: .55; }
+.results .location-map { margin-top: 16px; }
+.location-map .network-heading { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.location-map .network-heading span { display: flex; gap: 5px; align-items: center; font-size: .8rem; color: var(--muted); }
+.location-map .network-art { aspect-ratio: 590/224; }
+.location-map g[role=button] { cursor: pointer; }
+.location-legend { display: flex; gap: 6px; flex-wrap: wrap; padding: 12px 16px; }
+.location-legend > *, .failures button { border: 1px solid transparent; color: #dce2f1; background: transparent; font: inherit; padding: 4px; font-size: .84rem; }
+.location-legend button[aria-pressed=true], .selected-failure { outline: 1px solid #9cb0ff; border-radius: 5px; }
+.map-link { display: inline-block; margin: 0 0 12px; color: #b9ccff; font-size: .9rem; }
