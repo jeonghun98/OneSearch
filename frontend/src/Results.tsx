@@ -36,7 +36,7 @@ function Details({ route, origin, place }: { route: RouteSummary; origin: Place;
       target="_blank" rel="noopener noreferrer">카카오맵에서 길찾기</a>
   </section>
 }
-export function Results({ results, destinations, origin, catalog }: { catalog: Map<string, Place>; results: Result[]; destinations: string[]; origin: string }) {
+export function Results({ title, results, destinations, origin, catalog }: { title: string; catalog: Map<string, Place>; results: Result[]; destinations: string[]; origin: string }) {
   const [sort, setSort] = useState<Sort>('duration')
   const [selected, setSelected] = useState<string | null>(null)
   const [filter, setFilter] = useState<Filter>('ALL')
@@ -54,7 +54,7 @@ export function Results({ results, destinations, origin, catalog }: { catalog: M
   }
   const ordered = ranked(matched, sort)
   return <section className="results panel" aria-label="비교 결과">
-    <div className="results-title"><div><span className="eyebrow"><Route size={15}/> 대중교통</span><h2>비교 결과</h2></div>
+    <div className="results-title"><div><span className="eyebrow"><Route size={15}/> 대중교통</span><h2>{title}</h2></div>
       <span className="result-count">{ordered.length} / {results.length}곳 비교 가능</span></div>
     <Network origin={catalog.get(origin)!} destinations={mapPlaces}
       selected={selected} onSelect={setSelected}/>

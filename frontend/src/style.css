@@ -159,3 +159,9 @@ option { background: #22252e; color: white; }
 .origin-pin { background: #5354aa; }
 .map-pin[aria-pressed="true"] { background: #155baf; outline: 3px solid #98cfff; }
 .map-status { padding: 8px 16px; color: var(--muted); font-size: .82rem; }
+.destination-mode { width: 100%; min-height: 44px; padding: 8px 12px; margin-bottom: 18px; color: inherit; background: #22252e; border: 1px solid var(--edge); border-radius: 8px; }
+.exam-venues { padding: 0; margin: 0; list-style: none; }
+.exam-venues li { display: grid; gap: 4px; border-bottom: 1px solid var(--edge); padding: 10px 0; }
+.exam-venues span, .exam-source { color: var(--muted); font-size: .84rem; line-height: 1.55; }
+.exam-source { margin-top: 10px; }
+.exam-source a { color: var(--accent); }
