@@ -79,6 +79,8 @@ option { background: #22252e; color: white; }
 .result-count { font-size: .8rem; color: #b9c6ee; }
 .summary { color: var(--muted); margin: 10px 0 18px; font-size: .93rem; }
 .sort { gap: 4px; border-top: 1px solid var(--edge); padding: 16px 0; color: var(--muted); }
+.mode-filter { flex-wrap: wrap; }
+.mode-filter button { min-height: 44px; }
 .sort > svg { margin-right: 5px; }
 .sort button { gap: 3px; border: 1px solid transparent; padding: 7px 10px; border-radius: 6px; color: var(--muted); background: transparent; font-size: .85rem; }
 .sort button[aria-pressed=true] { color: #d7e0ff; border-color: #485479; background: #293249; }
@@ -92,8 +94,6 @@ option { background: #22252e; color: white; }
 .selected .card-button > svg:last-child { transform: rotate(180deg); }
 .detail { margin: 0 16px; padding: 15px 0 3px; border-top: 1px solid #3b4050; }
 .detail h3, .failures h3 { font-size: .92rem; gap: 7px; }
-.route-choice { display: flex; align-items: center; gap: 10px; margin: 12px 0; }
-.route-choice select { min-width: 0; min-height: 44px; padding: 0 8px; border: 1px solid var(--edge); border-radius: 6px; color: inherit; background: #222631; }
 .detail ol { list-style: none; padding: 0; margin: 18px 0 0; }
 .detail li { position: relative; display: grid; grid-template-columns: 30px 1fr auto; align-items: start; gap: 9px; padding-bottom: 17px; font-size: .9rem; }
 .detail li:not(:last-child)::before { content: ''; position: absolute; top: 22px; left: 13px; bottom: -3px; border-left: 1px dashed #656a7a; }

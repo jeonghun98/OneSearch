@@ -207,32 +207,44 @@ it('keeps a draft on its own row after removing a sibling and distinguishes empt
   expect(screen.queryByText('검색 결과 없음')).toBeNull()
 })
 
-it('changes the displayed route locally while ranking destinations by their representatives', async () => {
+it('ranks the fastest matching routes, including access walks, without refetching', async () => {
   const user = userEvent.setup()
-  const alternative = {
-    durationSeconds: 2400, transferCount: null, walkSeconds: 300,
-    legs: [{ mode: 'BUS' as const, lineName: '대안 급행', from: '대안 승차장', to: '대안 하차장', durationSeconds: 2100 }],
-  }
-  const fetcher = vi.fn().mockResolvedValue(respond([
-    {...hongdae, alternatives: [alternative]}, {...yeouido, alternatives: []}, failure('gangnam', 'NO_ROUTE'),
-  ]))
+  const walk = {...hongdae.legs[0], mode: 'WALK' as const, lineName: null}
+  const subway = {...hongdae, durationSeconds: 2400, legs: [walk, ...hongdae.legs]}
+  const bus = {...hongdae, durationSeconds: 1800, legs: [...yeouido.legs, walk]}
+  const mixed = {...hongdae, legs: [...hongdae.legs, ...yeouido.legs], alternatives: [bus, subway]}
+  const fetcher = vi.fn().mockResolvedValue(respond([mixed, yeouido, failure('gangnam', 'UPSTREAM_TIMEOUT')]))
   vi.stubGlobal('fetch', fetcher)
   render(<App/>)
   await user.click(screen.getByRole('button', {name:'경로 비교하기'}))
-  const first = (await screen.findAllByRole('article'))[0]
-  const toggle = within(first).getByRole('button')
-  await user.click(toggle)
-  await user.selectOptions(within(first).getByLabelText('경로 선택'), '1')
-  expect(first).toHaveTextContent('총 40분 · 환승 정보 없음 · 도보 5분')
-  expect(first).toHaveTextContent('대안 승차장 → 대안 하차장')
-  expect(screen.getAllByRole('article')[0]).toBe(first)
-  await user.click(toggle)
-  await user.click(toggle)
-  expect(within(first).getByLabelText('경로 선택')).toHaveValue('1')
-  await user.click(screen.getByRole('button', {name:'환승 적은 순'}))
-  expect(screen.getAllByRole('article')[1]).toBe(first)
-  await user.click(within(screen.getAllByRole('article')[0]).getByRole('button'))
-  expect(screen.queryByLabelText('경로 선택')).toBeNull()
-  expect(screen.getByText('경로 없음')).toBeVisible()
+  const card = (await screen.findAllByRole('article'))[0]
+  await user.click(within(card).getByRole('button'))
+  await user.click(screen.getByRole('button', {name:'버스만'}))
+  expect(screen.getAllByRole('article')[1]).toBe(card)
+  expect(card).toHaveTextContent('30분')
+  expect(card).toHaveTextContent('샘플 버스')
+  expect(card).not.toHaveTextContent('샘플 지하철')
+  await user.click(screen.getByRole('button', {name:'지하철만'}))
+  expect(screen.getAllByRole('article')).toEqual([card])
+  expect(card).toHaveTextContent('40분')
+  expect(card).toHaveTextContent('샘플 지하철')
+  expect(screen.getByText('조건에 맞는 경로 없음')).toBeVisible()
+  expect(screen.getByText('응답 시간 초과')).toBeVisible()
+  await user.click(screen.getByRole('button', {name:'버스·지하철 모두'}))
+  expect(screen.getAllByRole('article')[0]).toBe(card)
+  expect(card).toHaveTextContent('샘플 지하철 · 샘플 버스')
   expect(fetcher).toHaveBeenCalledTimes(1)
+})
+
+it('requires a transit leg for a single-mode filter and allows restoring all results', async () => {
+  const user = userEvent.setup()
+  const walking = {...hongdae, legs: [{...hongdae.legs[0], mode: 'WALK' as const}]}
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(respond([walking, {...yeouido, legs: []}])))
+  render(<App/>)
+  await user.click(screen.getByRole('button', {name:'경로 비교하기'}))
+  await user.click(await screen.findByRole('button', {name:'버스만'}))
+  expect(screen.queryByRole('article')).toBeNull()
+  expect(screen.getAllByText('조건에 맞는 경로 없음')).toHaveLength(2)
+  await user.click(screen.getByRole('button', {name:'버스·지하철 모두'}))
+  expect(screen.getAllByRole('article')).toHaveLength(2)
 })
