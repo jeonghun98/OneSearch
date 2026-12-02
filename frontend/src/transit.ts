@@ -26,14 +26,17 @@ export interface Leg {
   to: string | null
   durationSeconds: number | null
 }
-export interface Result {
-  destinationId: string
-  status: Status
-  provider: string
+export interface RouteSummary {
   durationSeconds: number | null
   transferCount: number | null
   walkSeconds: number | null
   legs: Leg[]
+}
+export interface Result extends RouteSummary {
+  destinationId: string
+  status: Status
+  provider: string
+  alternatives?: RouteSummary[]
 }
 export type Sort = 'duration' | 'transfers'
 export function ranked(results: Result[], sort: Sort) {

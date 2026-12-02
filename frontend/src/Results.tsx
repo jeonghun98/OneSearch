@@ -1,14 +1,26 @@
 import { useMemo, useState } from 'react'
 import { BusFront, Check, ChevronDown, Footprints, ListFilter, Route, TrainFront, TriangleAlert } from 'lucide-react'
-import { failureLabels, minutes, type Place, ranked, type Result, type Sort } from './transit'
+import { failureLabels, minutes, type Place, ranked, type Result, type RouteSummary, type Sort } from './transit'
 import { colors, Network } from './Network'
 
 const modes = { WALK: ['도보', Footprints], SUBWAY: ['지하철', TrainFront], BUS: ['버스', BusFront] } as const
-function Details({ result, place }: { result: Result; place: Place }) {
+function Details({ result, place, index, onSelect }: {
+  result: Result; place: Place; index: number; onSelect: (index: number) => void
+}) {
+  const routes: RouteSummary[] = [result, ...(result.alternatives ?? [])]
+  const route = routes[index] ?? result
   return <section className="detail" aria-label={place.name + ' 상세 경로'}>
     <h3><Route size={16}/> 상세 경로</h3>
-    {result.legs.length === 0 && <p>상세 구간 정보 없음</p>}
-    <ol>{result.legs.map((leg, index) => {
+    {routes.length > 1 && <label className="route-choice">경로 선택
+      <select value={index} onChange={event => onSelect(Number(event.target.value))}>
+        {routes.map((option, i) => <option key={i} value={i}>
+          {i === 0 ? '대표 경로' : '대안 ' + i} · {minutes(option.durationSeconds)}
+        </option>)}
+      </select>
+    </label>}
+    {routes.length > 1 && <p>총 {minutes(route.durationSeconds)} · 환승 {route.transferCount === null ? '정보 없음' : route.transferCount + '회'} · 도보 {minutes(route.walkSeconds)}</p>}
+    {route.legs.length === 0 && <p>상세 구간 정보 없음</p>}
+    <ol>{route.legs.map((leg, index) => {
       const [label, Icon] = modes[leg.mode]
       return <li key={index}><span className={'leg-icon ' + leg.mode}><Icon size={16}/></span>
         <div><strong>{leg.lineName ?? label}</strong><p>{leg.from ?? '정보 없음'} → {leg.to ?? '정보 없음'}</p></div>
@@ -22,6 +34,7 @@ function Details({ result, place }: { result: Result; place: Place }) {
 export function Results({ results, destinations, origin, catalog }: { catalog: Map<string, Place>; results: Result[]; destinations: string[]; origin: string }) {
   const [sort, setSort] = useState<Sort>('duration')
   const [selected, setSelected] = useState<string | null>(null)
+  const [routeIndices, setRouteIndices] = useState<Record<string, number>>({})
   const mapPlaces = useMemo(() => destinations.map(id => catalog.get(id)!), [destinations, catalog])
   const ordered = ranked(results, sort)
   const failed = results.filter(r => r.status !== 'OK')
@@ -42,10 +55,11 @@ export function Results({ results, destinations, origin, catalog }: { catalog: M
         return <article className={'result-card' + (open ? ' selected' : '')} key={id}>
           <button className="card-button" type="button" aria-expanded={open} onClick={() => setSelected(open ? null : id)}>
             <span className="rank" style={{color: colors[destinations.indexOf(id)]}}>{rank+1}</span>
-            <span className="card-main"><strong>{catalog.get(id)?.name}</strong>{catalog.get(id)?.address && <span>{catalog.get(id)?.address}</span>}<span>{lines.join(' · ')}</span>
+            <span className="card-main"><strong>{catalog.get(id)?.name}</strong>{catalog.get(id)?.address && <span>{catalog.get(id)?.address}</span>}<span>{!!result.alternatives?.length && '대표 경로 · '}{lines.join(' · ')}</span>
               <span>환승 {result.transferCount === null ? '정보 없음' : result.transferCount+'회'} · 도보 {minutes(result.walkSeconds)}</span></span>
             <b>{minutes(result.durationSeconds)}</b><ChevronDown size={16}/></button>
-          {open && <Details result={result} place={catalog.get(id)!}/>}
+          {open && <Details result={result} place={catalog.get(id)!} index={routeIndices[id] ?? 0}
+            onSelect={index => setRouteIndices(previous => ({...previous, [id]: index}))}/>}
         </article>
       })}</div>
     </>}

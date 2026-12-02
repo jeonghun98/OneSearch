@@ -206,3 +206,33 @@ it('keeps a draft on its own row after removing a sibling and distinguishes empt
   expect(await screen.findByText('장소를 검색할 수 없습니다.')).toBeVisible()
   expect(screen.queryByText('검색 결과 없음')).toBeNull()
 })
+
+it('changes the displayed route locally while ranking destinations by their representatives', async () => {
+  const user = userEvent.setup()
+  const alternative = {
+    durationSeconds: 2400, transferCount: null, walkSeconds: 300,
+    legs: [{ mode: 'BUS' as const, lineName: '대안 급행', from: '대안 승차장', to: '대안 하차장', durationSeconds: 2100 }],
+  }
+  const fetcher = vi.fn().mockResolvedValue(respond([
+    {...hongdae, alternatives: [alternative]}, {...yeouido, alternatives: []}, failure('gangnam', 'NO_ROUTE'),
+  ]))
+  vi.stubGlobal('fetch', fetcher)
+  render(<App/>)
+  await user.click(screen.getByRole('button', {name:'경로 비교하기'}))
+  const first = (await screen.findAllByRole('article'))[0]
+  const toggle = within(first).getByRole('button')
+  await user.click(toggle)
+  await user.selectOptions(within(first).getByLabelText('경로 선택'), '1')
+  expect(first).toHaveTextContent('총 40분 · 환승 정보 없음 · 도보 5분')
+  expect(first).toHaveTextContent('대안 승차장 → 대안 하차장')
+  expect(screen.getAllByRole('article')[0]).toBe(first)
+  await user.click(toggle)
+  await user.click(toggle)
+  expect(within(first).getByLabelText('경로 선택')).toHaveValue('1')
+  await user.click(screen.getByRole('button', {name:'환승 적은 순'}))
+  expect(screen.getAllByRole('article')[1]).toBe(first)
+  await user.click(within(screen.getAllByRole('article')[0]).getByRole('button'))
+  expect(screen.queryByLabelText('경로 선택')).toBeNull()
+  expect(screen.getByText('경로 없음')).toBeVisible()
+  expect(fetcher).toHaveBeenCalledTimes(1)
+})

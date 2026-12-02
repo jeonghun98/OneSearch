@@ -171,12 +171,15 @@ class KakaoComparisonApiTest {
         assertThat(rows).extracting(ComparisonController.Result::destinationId).containsExactly("a", "b", "c");
         assertThat(rows).extracting(ComparisonController.Result::provider).containsOnly("KAKAO");
         for (var failed : rows.subList(0, 2)) {
+            assertThat(failed.alternatives()).isEmpty();
             assertThat(failed.legs()).isEmpty();
             assertThat(failed.durationSeconds()).isNull();
             assertThat(failed.walkSeconds()).isNull();
             assertThat(failed.transferCount()).isNull();
         }
         var success = rows.get(2);
+        assertThat(success.alternatives()).containsExactly(new Route(310, 0, null, List.of()));
+        assertThat(stub.seen).hasSize(3);
         assertThat(success.durationSeconds()).isEqualTo(301);
         assertThat(success.transferCount()).isEqualTo(1);
         assertThat(success.walkSeconds()).isEqualTo(40);
@@ -218,6 +221,7 @@ class KakaoComparisonApiTest {
         assertThat(rows.get(1).walkSeconds()).isZero();
         assertThat(rows.get(1).legs().get(0).lineName()).isNull();
         assertThat(rows.get(2).legs()).isEmpty();
+        assertThat(rows.get(2).alternatives()).isEmpty();
         assertThat(rows.get(2).walkSeconds()).isNull();
     }
 
@@ -272,5 +276,6 @@ class KakaoComparisonApiTest {
         assertThat(row.status()).isEqualTo(Status.OK);
         assertThat(row.durationSeconds()).isEqualTo(900);
         assertThat(row.transferCount()).isEqualTo(1);
+        assertThat(row.alternatives()).containsExactly(new Route(900, null, null, List.of()), new Route(901, 0, null, List.of()));
     }
 }
