@@ -5,7 +5,7 @@ import { colors, Network } from './Network'
 
 const modes = { WALK: ['도보', Footprints], SUBWAY: ['지하철', TrainFront], BUS: ['버스', BusFront] } as const
 const filters = [
-  ['ALL', '버스·지하철 모두'], ['SUBWAY', '지하철만'], ['BUS', '버스만'],
+  ['ALL', '버스+지하철'], ['SUBWAY', '지하철'], ['BUS', '버스'],
 ] as const
 type Filter = typeof filters[number][0]
 
@@ -17,7 +17,11 @@ function fastestMatching(result: Result, filter: Filter) {
     route.legs.every(leg => leg.mode === 'WALK' || leg.mode === filter))
 }
 
-function Details({ route, place }: { route: RouteSummary; place: Place }) {
+function mapPoint(place: Place) {
+  return `${encodeURIComponent(place.name)},${place.lat},${place.lng}`
+}
+
+function Details({ route, origin, place }: { route: RouteSummary; origin: Place; place: Place }) {
   return <section className="detail" aria-label={place.name + ' 상세 경로'}>
     <h3><Route size={16}/> 상세 경로</h3>
     {route.legs.length === 0 && <p>상세 구간 정보 없음</p>}
@@ -28,8 +32,8 @@ function Details({ route, place }: { route: RouteSummary; place: Place }) {
         <span>{minutes(leg.durationSeconds)}</span>
       </li>
     })}</ol>
-    <a className="map-link" href={`https://map.kakao.com/link/map/${encodeURIComponent(place.name)},${place.lat},${place.lng}`}
-      target="_blank" rel="noopener noreferrer">카카오맵에서 목적지 보기</a>
+    <a className="map-link" href={`https://map.kakao.com/link/by/traffic/${mapPoint(origin)}/${mapPoint(place)}`}
+      target="_blank" rel="noopener noreferrer">카카오맵에서 길찾기</a>
   </section>
 }
 export function Results({ results, destinations, origin, catalog }: { catalog: Map<string, Place>; results: Result[]; destinations: string[]; origin: string }) {
@@ -73,7 +77,7 @@ export function Results({ results, destinations, origin, catalog }: { catalog: M
             <span className="card-main"><strong>{catalog.get(id)?.name}</strong>{catalog.get(id)?.address && <span>{catalog.get(id)?.address}</span>}<span>{lines.join(' · ')}</span>
               <span>환승 {result.transferCount === null ? '정보 없음' : result.transferCount+'회'} · 도보 {minutes(result.walkSeconds)}</span></span>
             <b>{minutes(result.durationSeconds)}</b><ChevronDown size={16}/></button>
-          {open && <Details route={result} place={catalog.get(id)!}/>}
+          {open && <Details origin={catalog.get(origin)!} route={result} place={catalog.get(id)!}/>}
         </article>
       })}</div>
     </>}

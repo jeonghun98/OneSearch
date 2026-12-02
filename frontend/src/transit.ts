@@ -6,10 +6,6 @@ export const places: Place[] = [
   { id: 'gangnam', name: '강남역', lng: 127.0276, lat: 37.4979 },
   { id: 'sindorim', name: '신도림역', lng: 126.8913, lat: 37.5088 },
   { id: 'yongsan', name: '용산역', lng: 126.9648, lat: 37.5298 },
-  { id: 'no-route', name: '샘플 외곽 정류장', lng: 126.84, lat: 37.61 },
-  { id: 'timeout', name: '샘플 지연 정류장', lng: 127.08, lat: 37.59 },
-  { id: 'error', name: '샘플 오류 정류장', lng: 127.09, lat: 37.54 },
-  { id: 'limited', name: '샘플 한도 정류장', lng: 127.10, lat: 37.51 },
 ]
 export const placeById = new Map(places.map(place => [place.id, place]))
 export const failureLabels = {
