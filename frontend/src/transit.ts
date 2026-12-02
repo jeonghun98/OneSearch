@@ -1,4 +1,4 @@
-export interface Place { id: string; name: string; lng: number; lat: number }
+export interface Place { id: string; name: string; lng: number; lat: number; address?: string }
 export const places: Place[] = [
   { id: 'seoul', name: '서울역', lng: 126.9723, lat: 37.5559 },
   { id: 'hongdae', name: '홍대입구역', lng: 126.9237, lat: 37.5572 },
@@ -51,9 +51,10 @@ export function ranked(results: Result[], sort: Sort) {
 }
 export const minutes = (s: number | null) => s === null ? '정보 없음' : Math.ceil(s / 60) + '분'
 export async function compare(origin: Place, destinations: Place[]): Promise<Result[]> {
+  const location = ({id, name, lng, lat}: Place) => ({id, name, lng, lat})
   const response = await fetch('/api/route-comparisons', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ origin, destinations }),
+    body: JSON.stringify({ origin: location(origin), destinations: destinations.map(location) }),
   })
   if (!response.ok) {
     if (response.status === 400) {

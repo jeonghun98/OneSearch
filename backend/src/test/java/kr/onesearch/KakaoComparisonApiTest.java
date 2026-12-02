@@ -110,14 +110,21 @@ class KakaoComparisonApiTest {
     void searchesNamesAndAddressesWithWgs84AndKeepsUpstreamErrorsDistinct() throws Exception {
         String docs = """
                 {"documents":[{"id":"12","place_name":"검색 장소","address_name":"서울 합성로",
-                 "x":"126.91","y":"37.5"},{"x":"nan","y":"-", "place_name":"손상"}]}
+                 "road_address_name":"도로명 키워드","road_address":{"address_name":"도로명 주소"},
+                 "x":"126.91","y":"37.5"},
+                 {"id":"13","place_name":"검색 장소","address_name":"서울 지번","road_address_name":"",
+                 "road_address":null,"address":{"address_name":"상세 지번"},"x":"126.92","y":"37.51"},{"x":"nan","y":"-", "place_name":"손상"}]}
                 """;
         for (var type : List.of("keyword", "address")) {
             stub.reply(200, docs);
             String encoded = java.net.URLEncoder.encode("합성 & A+B", StandardCharsets.UTF_8);
             var reply = search(type, encoded);
             assertThat(reply.statusCode()).isEqualTo(200);
-            var place = json.readTree(reply.body()).path("places").get(0);
+            var places = json.readTree(reply.body()).path("places");
+            assertThat(places.size()).isEqualTo(2);
+            var place = places.get(0);
+            assertThat(place.path("address").asString()).isEqualTo(type.equals("keyword") ? "도로명 키워드" : "도로명 주소");
+            assertThat(places.get(1).path("address").asString()).isEqualTo(type.equals("keyword") ? "서울 지번" : "상세 지번");
             assertThat(place.path("lng").asDouble()).isEqualTo(126.91);
             assertThat(place.path("name").asString()).isEqualTo(type.equals("keyword") ? "검색 장소" : "서울 합성로");
             var call = stub.seen.get(stub.seen.size() - 1);

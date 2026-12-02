@@ -57,14 +57,19 @@ final class KakaoTransitRouteClient implements TransitRouteClient, PlaceSearch {
                 double lng = Double.parseDouble(doc.path("x").asString(""));
                 double lat = Double.parseDouble(doc.path("y").asString(""));
                 if (!(Math.abs(lng) <= 180 && Math.abs(lat) <= 90)) continue;
-                String address = doc.path("address_name").asString("");
-                String name = type.equals("address") ? address : doc.path("place_name").asString("");
+                String addressName = doc.path("address_name").asString("");
+                String name = type.equals("address") ? addressName : doc.path("place_name").asString("");
                 String nativeId = doc.path("id").asString("");
                 if (name.isBlank() || type.equals("keyword") && nativeId.isBlank()) continue;
                 String id = type.equals("address") ? "address:" + lng + "," + lat : "kakao:" + nativeId;
                 if (seenIds.contains(id) || !seenCoords.add(List.of(lng, lat))) continue;
                 seenIds.add(id);
-                found.add(new FoundPlace(id, name, lng, lat, address));
+                String road = type.equals("address")
+                        ? doc.path("road_address").path("address_name").asString("")
+                        : doc.path("road_address_name").asString("");
+                String lot = type.equals("address") ? doc.path("address").path("address_name").asString("") : addressName;
+                if (lot.isBlank()) lot = addressName;
+                found.add(new FoundPlace(id, name, lng, lat, road.isBlank() ? lot : road));
             } catch (NumberFormatException ignored) {
                 // A single unusable result should not hide its valid siblings.
             }

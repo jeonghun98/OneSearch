@@ -41,7 +41,7 @@ export function Results({ results, destinations, origin, catalog }: { catalog: M
         return <article className={'result-card' + (open ? ' selected' : '')} key={id}>
           <button className="card-button" type="button" aria-expanded={open} onClick={() => setSelected(open ? null : id)}>
             <span className="rank" style={{color: colors[destinations.indexOf(id)]}}>{rank+1}</span>
-            <span className="card-main"><strong>{catalog.get(id)?.name}</strong><span>{lines.join(' · ')}</span>
+            <span className="card-main"><strong>{catalog.get(id)?.name}</strong>{catalog.get(id)?.address && <span>{catalog.get(id)?.address}</span>}<span>{lines.join(' · ')}</span>
               <span>환승 {result.transferCount === null ? '정보 없음' : result.transferCount+'회'} · 도보 {minutes(result.walkSeconds)}</span></span>
             <b>{minutes(result.durationSeconds)}</b><ChevronDown size={16}/></button>
           {open && <Details result={result} place={catalog.get(id)!}/>}
