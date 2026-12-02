@@ -37,6 +37,14 @@ JDK 17과 Node.js 22.12 이상, npm이 필요합니다. 검증에는 Node.js 24�
 
 호출 제어는 Spring 설정 `onesearch.kakao.comparison-parallelism`(한 비교의 병렬 목적지 수, 기본 3), `onesearch.kakao.max-concurrent`(프로세스 동시 호출, 기본 3), `onesearch.kakao.calls-per-minute`(최근 60초의 발신 수, 기본 60)로 조정합니다. 예를 들어 백엔드를 `ONESEARCH_KAKAO_MAX_CONCURRENT=2`, `ONESEARCH_KAKAO_CALLS_PER_MINUTE=3`으로 실행하면 장소 검색과 경로 조회를 합쳐 동시에 2회, 최근 60초 동안 3회까지 발신합니다.
 
+## 카카오 배경지도 켜기
+
+1. 카카오디벨로퍼스에서 앱의 카카오맵 사용 설정을 켭니다. **앱 설정 → 앱 → 플랫폼 키**에서 JavaScript 키를 선택하고, JavaScript SDK 도메인에 브라우저가 열 주소를 등록합니다. 개발 서버가 기본 포트라면 `http://localhost:5173`입니다. `127.0.0.1`이나 다른 포트로 열 때는 그 주소도 등록하세요. [카카오 지도 Web API 가이드](https://apis.map.kakao.com/web/guide/)
+2. Git에서 제외되는 `frontend/.env.local`에 `VITE_KAKAO_MAP_JS_KEY`를 설정합니다. 이 값은 Vite가 브라우저에 전달합니다. 장소 검색·경로 조회용 REST 키는 백엔드에서만 관리합니다.
+3. 개발 서버를 다시 시작합니다. 프로덕션 번들은 키를 설정한 뒤 다시 빌드합니다. 출발지와 목적지를 고른 뒤 배경지도의 마커를 확인하고, 비교 결과에서 마커를 눌러 해당 목적지를 선택하세요.
+
+기본 Mock 모드는 지도 키 없이 사용할 수 있습니다. 키가 없거나 SDK를 불러올 수 없으면 기존 좌표 위치도에서 같은 장소와 비교 결과를 확인할 수 있습니다.
+
 ## 화면에서 재현하기
 
 아래 예시는 모두 기본 Mock 모드에서 서울역 출발입니다. 처음 열면 정상 비교의 세 목적지가 선택되어 있습니다.

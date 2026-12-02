@@ -1,3 +1,4 @@
+import { KakaoMap } from './KakaoMap'
 import { Compass } from 'lucide-react'
 import { type Place } from './transit'
 
@@ -22,9 +23,7 @@ export function Network({origin, destinations, selected, onSelect}: {
 }) {
   const points = [origin,...destinations]
   const positions = project(points)
-  return <section className="network panel location-map" aria-label="선택한 장소 위치도">
-    <div className="network-heading"><h2>선택한 장소 위치도</h2><span><Compass size={15}/> 북쪽 ↑</span></div>
-    <svg className="network-art" viewBox="0 0 590 224" aria-label="위도와 경도로 배치한 출발지와 목적지">
+  const localMap = <svg className="network-art" viewBox="0 0 590 224" aria-label="위도와 경도로 배치한 출발지와 목적지">
       <defs><pattern id="location-grid" width="24" height="24" patternUnits="userSpaceOnUse">
         <path d="M 0 24 V 0 H 24" fill="none" stroke="#353c4a"/></pattern></defs>
       <rect width="590" height="224" fill="url(#location-grid)"/>
@@ -43,6 +42,12 @@ export function Network({origin, destinations, selected, onSelect}: {
         </g>
       })}
     </svg>
+  const appKey = import.meta.env.VITE_KAKAO_MAP_JS_KEY?.trim()
+  return <section className="network panel location-map" aria-label="선택한 장소 위치도">
+    <div className="network-heading"><h2>선택한 장소 위치도</h2><span><Compass size={15}/> 북쪽 ↑</span></div>
+    {appKey ? <KakaoMap appKey={appKey} origin={origin} destinations={destinations} selected={selected} onSelect={onSelect}>
+      {localMap}
+    </KakaoMap> : localMap}
     <div className="location-legend"><span>출 · {origin.name}</span>{destinations.map((p,i) =>
       onSelect ? <button key={p.id} type="button" onClick={() => onSelect(p.id)} aria-pressed={selected === p.id}>
         {i+1} · {p.name}</button> : <span key={p.id}>{i+1} · {p.name}</span>)}</div>

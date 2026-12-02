@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useMemo, useRef, useState, type FormEvent } from 'react'
 import { ArrowUpDown, FlaskConical, Info, LoaderCircle, MapPin, Plus, Search, TrainFront, Waypoints } from 'lucide-react'
 import { colors, Network } from './Network'
 import { Results } from './Results'
@@ -9,7 +9,7 @@ export default function App() {
   const [origin, setOrigin] = useState<Place | null>(places[0])
   const [destinations, setDestinations] = useState(() => places.slice(1,4).map((place, key) => ({ key, place: place as Place | null })))
   const nextRow = useRef(destinations.length)
-  const chosen = destinations.map(row => row.place).filter((p): p is Place => p !== null)
+  const chosen = useMemo(() => destinations.map(row => row.place).filter((p): p is Place => p !== null), [destinations])
   const catalog = new Map((origin ? [origin, ...chosen] : chosen).map(p => [p.id,p]))
   const [results, setResults] = useState<Result[] | null>(null)
   const [error, setError] = useState('')

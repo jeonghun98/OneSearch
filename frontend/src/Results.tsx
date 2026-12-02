@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { BusFront, Check, ChevronDown, Footprints, ListFilter, Route, TrainFront, TriangleAlert } from 'lucide-react'
 import { failureLabels, minutes, type Place, ranked, type Result, type Sort } from './transit'
 import { colors, Network } from './Network'
@@ -22,12 +22,13 @@ function Details({ result, place }: { result: Result; place: Place }) {
 export function Results({ results, destinations, origin, catalog }: { catalog: Map<string, Place>; results: Result[]; destinations: string[]; origin: string }) {
   const [sort, setSort] = useState<Sort>('duration')
   const [selected, setSelected] = useState<string | null>(null)
+  const mapPlaces = useMemo(() => destinations.map(id => catalog.get(id)!), [destinations, catalog])
   const ordered = ranked(results, sort)
   const failed = results.filter(r => r.status !== 'OK')
   return <section className="results panel" aria-label="비교 결과">
     <div className="results-title"><div><span className="eyebrow"><Route size={15}/> 대중교통</span><h2>비교 결과</h2></div>
       <span className="result-count">{ordered.length} / {results.length}곳 조회 성공</span></div>
-    <Network origin={catalog.get(origin)!} destinations={destinations.map(id => catalog.get(id)!)}
+    <Network origin={catalog.get(origin)!} destinations={mapPlaces}
       selected={selected} onSelect={setSelected}/>
     <p className="summary">{catalog.get(origin)?.name} 출발</p>
     {ordered.length > 0 && <>

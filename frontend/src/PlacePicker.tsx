@@ -72,7 +72,7 @@ export function PlacePicker({ label, value, blocked, onChange, color, removable 
             clearSearch()
             setTerm(event.target.value)
             setOpen(true)
-            onChange(null)
+            if (value) onChange(null)
           }} onKeyDown={event => {
             if (event.key === 'Enter') {
               event.preventDefault()
@@ -97,7 +97,7 @@ export function PlacePicker({ label, value, blocked, onChange, color, removable 
       <select aria-label={label+' 검색 유형'} value={type} onChange={event => {
         clearSearch()
         setType(event.target.value)
-        onChange(null)
+        if (value) onChange(null)
       }}>
         <option value="keyword">장소명</option><option value="address">주소</option>
       </select>
