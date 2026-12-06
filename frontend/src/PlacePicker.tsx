@@ -4,11 +4,11 @@ import { places, type Place } from './transit'
 
 const same = (a: Place, b: Place) => a.id === b.id || a.lng === b.lng && a.lat === b.lat
 
-export function PlacePicker({ label, value, blocked, onChange, color, removable }: {
+export function PlacePicker({ label, value, blocked, onChange, color, removable, fixedAddress }: {
   label: string; value: Place | null; blocked: Place[]; onChange: (place: Place | null) => void
-  color?: string; removable?: () => void
+  color?: string; fixedAddress?: string; removable?: () => void
 }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(!!fixedAddress && !value)
   const [term, setTerm] = useState(value?.name ?? '')
   const [type, setType] = useState('keyword')
   const [matches, setMatches] = useState<Place[]>([])
@@ -33,7 +33,8 @@ export function PlacePicker({ label, value, blocked, onChange, color, removable 
 
   async function search() {
     clearSearch()
-    if (!term.trim()) {
+    const searchTerm = fixedAddress ?? term.trim()
+    if (!searchTerm) {
       setMessage('검색어를 입력해 주세요.')
       return
     }
@@ -41,7 +42,7 @@ export function PlacePicker({ label, value, blocked, onChange, color, removable 
     current.current = request
     setBusy(true)
     try {
-      const query = new URLSearchParams({query: term.trim(), type})
+      const query = new URLSearchParams({query: searchTerm, type: fixedAddress ? 'address' : type})
       const response = await fetch('/api/places/search?' + query, {signal: request.signal})
       if (request.signal.aborted) return
       if (!response.ok) {
@@ -66,7 +67,7 @@ export function PlacePicker({ label, value, blocked, onChange, color, removable 
     <div className="picker-row">
       <label className="picker">
         {color ? <MapPin size={17} style={{color}}/> : <CircleDot className="origin-icon" size={17}/>}
-        <input aria-label={label+' 검색어'} value={term} maxLength={100} placeholder="장소명 또는 주소 검색"
+        <input aria-label={label+' 검색어'} value={fixedAddress ?? term} readOnly={!!fixedAddress} maxLength={100} placeholder="장소명 또는 주소 검색"
           onFocus={() => setOpen(true)} onClick={() => setOpen(true)}
           onChange={event => {
             clearSearch()
@@ -80,7 +81,7 @@ export function PlacePicker({ label, value, blocked, onChange, color, removable 
             }
           }}/>
       </label>
-      <label className="quick-pick" title={label+' 목록에서 선택'}>
+      {!fixedAddress && <label className="quick-pick" title={label+' 목록에서 선택'}>
         목록 <ChevronDown size={13}/>
         <select aria-label={label+' 목록에서 선택'} value="" onChange={event => {
           const place = places.find(p => p.id === event.target.value)
@@ -89,14 +90,14 @@ export function PlacePicker({ label, value, blocked, onChange, color, removable 
           <option value="" disabled>목록에서 선택</option>
           {places.map(p => <option key={p.id} value={p.id} disabled={blocked.some(q => same(p,q))}>{p.name}</option>)}
         </select>
-      </label>
+      </label>}
       {removable && <button type="button" className="remove" aria-label={label+' 삭제'} onClick={removable}><X size={15}/></button>}
     </div>
     {value?.address && <p className="selected-address">{value.address}</p>}
     {open && <div className="place-search">
-      <select aria-label={label+' 검색 유형'} value={type} onChange={event => {
+      <select aria-label={label+' 검색 유형'} value={fixedAddress ? 'address' : type} disabled={!!fixedAddress} onChange={event => {
         clearSearch()
-        setType(event.target.value)
+        setType(event.target.value === 'address' ? 'address' : 'keyword')
         if (value) onChange(null)
       }}>
         <option value="keyword">장소명</option><option value="address">주소</option>
