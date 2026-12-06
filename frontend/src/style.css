@@ -172,3 +172,6 @@ option { background: #22252e; color: white; }
 .venue-options input { flex: none; }
 .exam-location { margin-top: 14px; }
 .venue-address { display: block; color: #bdc4d0; margin-top: 2px; }
+.chamber-directory { margin: 14px 0; }
+.chamber-directory summary { cursor: pointer; padding: 10px 0; }
+.chamber-directory .exam-venues { max-height: 18rem; overflow-y: auto; }

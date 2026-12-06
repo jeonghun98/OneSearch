@@ -6,6 +6,7 @@ import { Results } from './Results'
 import { historyVenues, historyVenueSource } from './historyVenues'
 import { EngineerVenues, nearestVenues, type VenueSelection } from './EngineerVenues'
 import { PlacePicker } from './PlacePicker'
+import { ChamberVenues, nearestWrittenVenues } from './ChamberVenues'
 import { compare, places, type Place, type Result } from './transit'
 
 export default function App() {
@@ -15,12 +16,15 @@ export default function App() {
   const [mode, setMode] = useState('manual')
   const historyExam = mode === 'history'
   const engineerExam = mode === 'engineer'
+  const chamberExam = mode === 'chamber'
+  const [grade, setGrade] = useState(1)
+  const writtenPlaces = useMemo(() => chamberExam ? nearestWrittenVenues(origin, grade) : [], [chamberExam, origin, grade])
   const [region, setRegion] = useState('')
   const nearest = useMemo(() => engineerExam && !region ? nearestVenues(origin) : [], [engineerExam, region, origin])
   const [venueSelection, setVenueSelection] = useState<VenueSelection[]>([])
   const examPlaces = useMemo(() => venueSelection.flatMap(row => row.place ? [{...row.place, name: row.venue.name}] : []), [venueSelection])
   const manualPlaces = useMemo(() => destinations.map(row => row.place).filter((p): p is Place => p !== null), [destinations])
-  const chosen = historyExam ? historyVenues : engineerExam ? (region ? examPlaces : nearest) : manualPlaces
+  const chosen = chamberExam ? writtenPlaces : historyExam ? historyVenues : engineerExam ? (region ? examPlaces : nearest) : manualPlaces
   const expectedCount = mode === 'manual' ? destinations.length
     : engineerExam && region ? venueSelection.length : chosen.length
   const catalog = new Map((origin ? [origin, ...chosen] : chosen).map(p => [p.id,p]))
@@ -42,6 +46,10 @@ export default function App() {
     const to = chosen
     if (from && to.some(p => p.id === from.id || (p.lng === from.lng && p.lat === from.lat))) {
       setError('출발지가 후보 목적지와 같습니다. 다른 출발지를 선택해 주세요.')
+      return
+    }
+    if (chamberExam && from && to.length < 2) {
+      setError('비교할 수 있는 필기 시험장이 2곳 미만입니다.')
       return
     }
     if (!from || to.length !== expectedCount || to.length < 2 || to.length > 5 ||
@@ -76,10 +84,11 @@ export default function App() {
         <div className="dest-block">
           <label htmlFor="destination-mode" className="field-label">목적지 설정</label>
           <select id="destination-mode" className="destination-mode" value={mode}
-            onChange={event => {reset(); setMode(event.target.value); setRegion(''); setVenueSelection([])}}>
+            onChange={event => {reset(); setMode(event.target.value); setRegion(''); setGrade(1); setVenueSelection([])}}>
             <option value="manual">직접 선택</option>
             <option value="history">한국사능력검정시험</option>
             <option value="engineer">기사시험필기</option>
+            <option value="chamber">컴퓨터활용능력 필기</option>
           </select>
           {historyExam && <>
             <h3 className="field-label">서울 시범 시험장 {historyVenues.length}곳</h3>
@@ -88,6 +97,7 @@ export default function App() {
             <p className="exam-source">회차별 개설 여부와 잔여석은 <a href={historyVenueSource}
               target="_blank" rel="noopener noreferrer">공식 시험장 현황 및 원서접수</a>에서 확인하세요.</p>
           </>}
+          {chamberExam && <ChamberVenues grade={grade} onGrade={value => {reset(); setGrade(value)}} nearest={writtenPlaces} origin={origin}/>}
           {engineerExam && <EngineerVenues key={mode} origin={origin} selection={venueSelection} nearest={nearest} region={region}
             onRegion={value => {reset(); setRegion(value); setVenueSelection([])}}
             onChange={rows => {reset(); setVenueSelection(rows)}}/>}
@@ -105,7 +115,7 @@ export default function App() {
     </form>
     <div className="output" ref={output} tabIndex={-1}>
       {loading ? <section role="status" className="panel waiting"><LoaderCircle className="spin" size={32}/><h2>경로 비교 중</h2><p>목적지별 대중교통 경로를 조회하고 있습니다.</p></section>
-        : results && origin ? <Results title={historyExam ? '서울 시범 시험장 비교 결과' : engineerExam ? '기사시험필기 시험장 비교 결과' : '비교 결과'} results={results} origin={origin.id} destinations={chosen.map(p => p.id)} catalog={catalog}/> : origin ? <Network origin={origin} destinations={chosen}/> : <section className="panel waiting"><MapPin size={28}/><h2>출발지를 선택해 주세요</h2></section>}
+        : results && origin ? <Results title={chamberExam ? `컴퓨터활용능력 ${grade}급 필기 시험장 비교 결과` : historyExam ? '서울 시범 시험장 비교 결과' : engineerExam ? '기사시험필기 시험장 비교 결과' : '비교 결과'} results={results} origin={origin.id} destinations={chosen.map(p => p.id)} catalog={catalog}/> : origin ? <Network origin={origin} destinations={chosen}/> : <section className="panel waiting"><MapPin size={28}/><h2>출발지를 선택해 주세요</h2></section>}
     </div></div>
     <p className="notice"><Info size={15}/> {notice}</p>
     </main>
