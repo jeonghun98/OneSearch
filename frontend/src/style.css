@@ -165,3 +165,10 @@ option { background: #22252e; color: white; }
 .exam-venues span, .exam-source { color: var(--muted); font-size: .84rem; line-height: 1.55; }
 .exam-source { margin-top: 10px; }
 .exam-source a { color: var(--accent); }
+
+.venue-options { list-style: none; padding: 0; margin: 8px 0; max-height: 18rem; overflow-y: auto; border: 1px solid #404755; border-radius: 8px; }
+.venue-options li + li { border-top: 1px solid #39404c; }
+.venue-options label { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 12px; overflow-wrap: anywhere; cursor: pointer; }
+.venue-options input { flex: none; }
+.exam-location { margin-top: 14px; }
+.venue-address { display: block; color: #bdc4d0; margin-top: 2px; }
