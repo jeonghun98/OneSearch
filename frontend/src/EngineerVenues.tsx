@@ -1,4 +1,5 @@
 import venueData from './engineerVenues.json'
+import { nearestPlaces } from './nearestPlaces'
 import { PlacePicker } from './PlacePicker'
 import type { Place } from './transit'
 
@@ -13,21 +14,10 @@ function knownPlace(venue: Venue): RegionalPlace | null {
   return { region: venue.region, id: 'exam-' + venue.region + '-' + venue.name, name: venue.name, address: venue.address, lat: venue.lat, lng: venue.lng }
 }
 
-// Haversine's half-chord is monotonic with great-circle distance.
+const locatedVenues = venues.map(knownPlace).filter((place): place is RegionalPlace => place !== null)
+
 export function nearestVenues(origin: Place | null): RegionalPlace[] {
-  if (!origin) return []
-  const rad = Math.PI / 180
-  const candidates = new Map<string, {place: RegionalPlace; distance: number}>()
-  for (const venue of venues) {
-    const place = knownPlace(venue)
-    if (!place || (place.lat === origin.lat && place.lng === origin.lng)) continue
-    const location = place.lat + ',' + place.lng
-    if (candidates.has(location)) continue
-    const distance = Math.sin((place.lat-origin.lat)*rad/2)**2
-      + Math.cos(origin.lat*rad)*Math.cos(place.lat*rad)*Math.sin((place.lng-origin.lng)*rad/2)**2
-    candidates.set(location,{place,distance})
-  }
-  return [...candidates.values()].sort((a,b) => a.distance-b.distance).slice(0,5).map(item => item.place)
+  return nearestPlaces(origin, locatedVenues)
 }
 
 export function EngineerVenues({ selection, origin, nearest, region, onRegion, onChange }: {

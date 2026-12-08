@@ -1,0 +1,55 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, expect, it, vi } from 'vitest'
+import App from './App'
+import { nearestWrittenVenues } from './ChamberVenues'
+import { places } from './transit'
+
+vi.mock('./chamberVenues.json', () => {
+  const venue = {region:'특별광역시', address:'서울 시험로 1', written:[1], practical:[], lat:37.55, lng:126.97}
+  return {default:[
+    ...Array.from({length:6}, (_,n) => ({...venue,id:"chamber-"+n,name:'필기실 '+n,lat:37.55-n/100})),
+    {...venue,id:'same',name:'같은 위치 별실'},
+    {...venue,id:'same-origin',name:'출발 위치',lat:37.5559,lng:126.9723},
+    {...venue,id:'unlocated',name:'위치 미확정',lng:undefined},
+    {...venue,id:'practical',name:'실기 전용',written:[],practical:[1,2]},
+    {...venue,id:'second',name:'2급 필기실',written:[2],lat:37.4979,lng:127.0276},
+  ]}
+})
+afterEach(() => vi.unstubAllGlobals())
+
+it('ranks only located written venues for this grade, excluding the origin and duplicate coordinates', () => {
+  expect(nearestWrittenVenues(places[0],1).map(place => place.name)).toEqual(['필기실 0','필기실 1','필기실 2','필기실 3','필기실 4'])
+  expect(nearestWrittenVenues(null,1)).toEqual([])
+  expect(nearestWrittenVenues(places[0],2).map(place => place.name)).toEqual(['2급 필기실'])
+})
+
+it('browses all four official lists and posts only the selected grade’s written destinations', async () => {
+  const user = userEvent.setup()
+  const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({results:[]})))
+  vi.stubGlobal('fetch',fetcher)
+  render(<App/>)
+  await user.selectOptions(screen.getByLabelText('목적지 설정'),'chamber')
+  await user.click(screen.getByText('지역별 상시검정 시험장 목록'))
+  const directory = within(screen.getByText('지역별 상시검정 시험장 목록').closest('details')!)
+  expect(directory.getByText('같은 위치 별실')).toBeVisible()
+  expect(directory.getByText('위치 미확정')).toBeVisible()
+  const subject = directory.getByLabelText('목록 조회 종목')
+  await user.selectOptions(subject,'practical')
+  expect(directory.getByText('실기 전용')).toBeVisible()
+  await user.click(screen.getByRole('button',{name:'경로 비교하기'}))
+  const request = JSON.parse(fetcher.mock.calls[0][1].body)
+  expect(request.destinations).toHaveLength(5)
+  expect(request.destinations[0]).toEqual({id:'chamber-0',name:'필기실 0',lat:37.55,lng:126.97})
+  await screen.findByRole('heading',{name:'컴퓨터활용능력 1급 필기 시험장 비교 결과'})
+  await user.selectOptions(screen.getByLabelText('컴퓨터활용능력 급수'),'2')
+  expect(screen.queryByRole('region',{name:'비교 결과'})).toBeNull()
+  expect(directory.getByText('실기 전용')).toBeVisible()
+  await user.selectOptions(subject,'written')
+  expect(directory.getByText('2급 필기실')).toBeVisible()
+  await user.selectOptions(directory.getByLabelText('시험장 지역'),'제주도')
+  expect(directory.getByText('해당 조건에 등록된 시험장이 없습니다.')).toBeVisible()
+  await user.click(screen.getByRole('button',{name:'경로 비교하기'}))
+  expect(screen.getByRole('alert')).toHaveTextContent('2곳 미만')
+  expect(fetcher).toHaveBeenCalledTimes(1)
+})

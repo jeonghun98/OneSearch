@@ -57,7 +57,7 @@ it('allows at most five venues and clears selection on a new exam', async () => 
   const user = userEvent.setup()
   render(<App/>)
   const mode = screen.getByLabelText('목적지 설정')
-  expect(within(mode).getAllByRole('option').map(option => option.textContent)).toEqual(['직접 선택','한국사능력검정시험','기사시험필기'])
+  expect(within(mode).getAllByRole('option').map(option => option.textContent)).toEqual(['직접 선택','한국사능력검정시험','기사시험필기','컴퓨터활용능력 필기'])
   await user.selectOptions(mode,'engineer')
   await user.selectOptions(screen.getByLabelText('관할기관'),'서울')
   const choices = screen.getAllByRole('checkbox')
