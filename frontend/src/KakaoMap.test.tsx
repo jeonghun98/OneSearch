@@ -43,6 +43,8 @@ it('shares the SDK across views, fits selected coordinates and synchronizes over
   })))
   vi.stubGlobal('fetch', fetcher)
   const {unmount} = render(<StrictMode><App/></StrictMode>)
+  await user.click(screen.getByRole('button',{name:'다른 목적지 비교'}))
+  await user.selectOptions(screen.getByLabelText('출발지 목록에서 선택'),'seoul')
   const script = document.querySelector<HTMLScriptElement>('script[src^="https://dapi.kakao.com/"]')!
   expect(new URL(script.src).searchParams.get('autoload')).toBe('false')
   vi.stubGlobal('kakao', {maps: {load: (ready: () => void) => ready(), LatLng, LatLngBounds, Map: MapView, CustomOverlay}})

@@ -16,7 +16,7 @@ h1, h2, h3, p { margin: 0; }
 h1, h2, h3, strong { word-break: keep-all; }
 .wrap { width: min(1120px, calc(100% - 96px)); margin: auto; }
 .top { border-bottom: 1px solid #292b34; background: #14151b; }
-.top-inner, .brand, .nav-item, .sample, .intro-symbol, .form-title, .title-icon, .field-label,
+.top-inner, .brand, .sample, .intro-symbol, .form-title, .title-icon, .field-label,
 .picker-row, .picker, .submit, .add, .eyebrow, .notice, .network-footer, .network-footer span,
 .network-footer small, .results-title, .sort, .sort button, .detail h3, .failures h3 {
   display: flex; align-items: center;
@@ -25,7 +25,10 @@ h1, h2, h3, strong { word-break: keep-all; }
 .brand { font-size: 1.32rem; font-weight: 740; letter-spacing: -.055em; gap: 10px; }
 .logo, .title-icon, .rank, .leg-icon { display: grid; place-items: center; }
 .logo { width: 32px; height: 32px; border-radius: 10px; background: linear-gradient(135deg,#4d83f7,#9b74e6); color: white; }
-.nav-item { font-size: .875rem; color: #c2c9e1; gap: 7px; border-left: 1px solid #383a43; padding-left: 28px; }
+.main-menu { display: flex; gap: 4px; }
+.main-menu button { border: 1px solid transparent; border-radius: 8px; padding: 10px 14px; min-height: 44px; color: var(--muted); background: transparent; font-size: .9rem; }
+.main-menu button:hover { color: #fff; }
+.main-menu button[aria-current] { color: #dbe2ff; background: #282e40; border-color: #46537a; font-weight: 650; }
 .sample { margin-left: auto; font-size: .8rem; gap: 6px; padding: 6px 10px; border: 1px solid #474258; background: #292531; border-radius: 20px; color: #cebae9; }
 .intro { margin: 48px 0 29px; }
 .intro-symbol, .eyebrow { color: var(--accent); gap: 7px; font-size: .83rem; font-weight: 650; }
@@ -117,8 +120,9 @@ option { background: #22252e; color: white; }
 }
 @media (max-width: 660px) {
   .wrap { width: calc(100% - 32px); }
-  .top-inner { height: 58px; }
-  .nav-item { display: none; }
+  .top-inner { height: auto; min-height: 58px; flex-wrap: wrap; gap: 8px; padding: 10px 0; }
+  .main-menu { order: 1; width: 100%; }
+  .main-menu button { flex: 1; }
   .intro { margin: 26px 0 20px; }
   .intro p { font-size: .92rem; }
   .workspace { display: flex; flex-direction: column; align-items: stretch; }

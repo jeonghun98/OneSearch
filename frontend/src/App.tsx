@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react'
-import { ArrowUpDown, FlaskConical, Info, LoaderCircle, MapPin, Plus, Search, TrainFront, Waypoints } from 'lucide-react'
+import { FlaskConical, Info, LoaderCircle, MapPin, Plus, Search, TrainFront, Waypoints } from 'lucide-react'
 import { colors } from './destinationMarkers'
 import { Network } from './Network'
 import { Results } from './Results'
@@ -7,14 +7,17 @@ import { historyVenues, historyVenueSource, nearestHistoryVenues } from './histo
 import { EngineerVenues, nearestVenues } from './EngineerVenues'
 import { ExamVenuePicker, type VenueSelection } from './ExamVenuePicker'
 import { PlacePicker } from './PlacePicker'
-import { ChamberVenues, nearestWrittenVenues } from './ChamberVenues'
+import { ChamberVenues, initialDirectory, nearestWrittenVenues } from './ChamberVenues'
 import { compare, places, type Place, type Result } from './transit'
 
 export default function App() {
-  const [origin, setOrigin] = useState<Place | null>(places[0])
+  const [origin, setOrigin] = useState<Place | null>(null)
   const [destinations, setDestinations] = useState(() => places.slice(1,4).map((place, key) => ({ key, place: place as Place | null })))
   const nextRow = useRef(destinations.length)
-  const [mode, setMode] = useState('manual')
+  const [menu, setMenu] = useState<'exam' | 'manual'>('exam')
+  const [exam, setExam] = useState('chamber')
+  const [directory, setDirectory] = useState(initialDirectory)
+  const mode = menu === 'exam' ? exam : 'manual'
   const historyExam = mode === 'history'
   const engineerExam = mode === 'engineer'
   const chamberExam = mode === 'chamber'
@@ -41,8 +44,20 @@ export default function App() {
   const notice = provider === 'KAKAO' ? '카카오맵 경로 · 조회 시점의 예상 소요 시간입니다'
     : provider === 'MOCK' ? '샘플 경로 · 실제 교통정보가 아닙니다' : '장소명이나 주소를 입력한 뒤 검색 결과에서 장소를 선택하세요.'
   const output = useRef<HTMLDivElement>(null)
+  const generation = useRef(0)
   const pending = useRef(false)
-  const reset = () => { setResults(null); setError('') }
+  const reset = () => {
+    generation.current++
+    pending.current = false
+    setLoading(false)
+    setResults(null)
+    setError('')
+  }
+  function switchMenu(next: typeof menu) {
+    if (next === menu) return
+    reset()
+    setMenu(next)
+  }
   const edit = (next: typeof destinations) => { reset(); setDestinations(next) }
   const examPicker = {origin, nearest, region, selection: venueSelection,
     onRegion: (value: string) => {reset(); setRegion(value); setVenueSelection([])},
@@ -52,6 +67,10 @@ export default function App() {
     if (pending.current) return
     const from = origin
     const to = chosen
+    if (menu === 'exam' && !from) {
+      setError('출발지를 선택해 주세요.')
+      return
+    }
     if (from && to.some(p => p.id === from.id || (p.lng === from.lng && p.lat === from.lat))) {
       setError('출발지가 후보 목적지와 같습니다. 다른 출발지를 선택해 주세요.')
       return
@@ -65,54 +84,71 @@ export default function App() {
       setError(engineerExam || historyExam ? '출발지와 시험장 2~5곳을 선택하고 각 시험장의 위치를 확인해 주세요.' : '출발지와 서로 다른 후보 목적지 2~5곳을 모두 선택해 주세요.')
       return
     }
+    reset()
+    const request = generation.current
     pending.current = true
-    reset(); setLoading(true)
+    setLoading(true)
     try {
-      setResults(await compare(from, to))
-      requestAnimationFrame(() => output.current?.focus())
+      const response = await compare(from, to)
+      if (request !== generation.current) return
+      setResults(response)
+      requestAnimationFrame(() => {
+        if (request === generation.current) output.current?.focus()
+      })
+    } catch (err) {
+      if (request !== generation.current) return
+      setError(err instanceof TypeError ? '비교 서버에 연결할 수 없습니다. 다시 시도해 주세요.' : err instanceof Error ? err.message : '경로를 조회할 수 없습니다.')
+    } finally {
+      if (request === generation.current) {
+        pending.current = false
+        setLoading(false)
+      }
     }
-    catch (err) { setError(err instanceof TypeError ? '비교 서버에 연결할 수 없습니다. 다시 시도해 주세요.' : err instanceof Error ? err.message : '경로를 조회할 수 없습니다.') }
-    finally { pending.current = false; setLoading(false) }
   }
   return <>
     <header className="top"><div className="wrap top-inner">
-      <span className="brand"><span className="logo"><Waypoints size={23}/></span>OneSearch</span>
-      <span className="nav-item"><ArrowUpDown size={15}/>경로 비교</span>
+      <span className="brand"><span className="logo"><Waypoints size={23}/></span>시험장까지</span>
+      <nav className="main-menu" aria-label="비교 메뉴">
+        <button type="button" aria-current={menu === 'exam' ? 'page' : undefined} onClick={() => switchMenu('exam')}>시험장 비교</button>
+        <button type="button" aria-current={menu === 'manual' ? 'page' : undefined} onClick={() => switchMenu('manual')}>다른 목적지 비교</button>
+      </nav>
       <span className="sample">{provider === 'KAKAO' ? <MapPin size={14}/> : <FlaskConical size={14}/>} {modeLabel}</span>
     </div></header>
     <main className="wrap"><div className="intro">
       <div className="intro-symbol"><TrainFront size={19}/><span>대중교통</span></div>
-      <h1>목적지 경로 비교<span>.</span></h1><p>한 출발지에서 여러 목적지까지, 소요 시간과 환승을 비교하세요.</p>
+      <h1>{menu === 'exam' ? '시험장 비교' : '다른 목적지 비교'}</h1>
+      <p>{menu === 'exam' ? '출발지에서 시험장까지 대중교통 소요 시간과 환승 횟수를 비교하세요.' : '한 출발지에서 여러 목적지까지, 소요 시간과 환승을 비교하세요.'}</p>
     </div>
     <div className="workspace"><form onSubmit={submit} className="form panel" noValidate>
       <div className="form-title"><span className="title-icon"><Waypoints size={19}/></span><h2>경로 설정</h2></div>
       <fieldset disabled={loading}><legend className="sr">비교할 장소</legend>
         <div className="field-label">출발지</div>
-        <PlacePicker label="출발지" value={origin} blocked={chosen} onChange={id => {reset(); setOrigin(id)}}/>
+        <PlacePicker key={menu} label="출발지" value={origin} blocked={chosen} onChange={id => {reset(); setOrigin(id)}}/>
         <div className="dest-block">
-          <label htmlFor="destination-mode" className="field-label">목적지 설정</label>
-          <select id="destination-mode" className="destination-mode" value={mode}
-            onChange={event => {reset(); setMode(event.target.value); setRegion(''); setGrade(1); setVenueSelection([])}}>
-            <option value="manual">직접 선택</option>
-            <option value="history">한국사능력검정시험</option>
-            <option value="engineer">기사시험필기</option>
-            <option value="chamber">컴퓨터활용능력 필기</option>
-          </select>
+          {menu === 'exam' && <>
+            <label htmlFor="destination-mode" className="field-label">시험 종류</label>
+            <select id="destination-mode" className="destination-mode" value={exam}
+              onChange={event => {reset(); setExam(event.target.value); setDirectory(initialDirectory); setRegion(''); setGrade(1); setVenueSelection([])}}>
+              <option value="chamber">컴퓨터활용능력 필기</option>
+              <option value="history">한국사능력검정시험</option>
+              <option value="engineer">기사시험필기</option>
+            </select>
+          </>}
           {historyExam && <>
             <p className="exam-source">2026년 한국사능력검정시험 시험장 목록입니다. 2027년에는 시험장이 달라질 수 있습니다. 응시할 회차의 시험장은 <a href={historyVenueSource} target="_blank" rel="noopener noreferrer">공식 시험장 현황</a>에서 확인하세요.</p>
             <ExamVenuePicker {...examPicker} venues={historyVenues} label="시험장 지역"/>
           </>}
           {engineerExam && <EngineerVenues {...examPicker}/>}
-          {chamberExam && <ChamberVenues grade={grade} onGrade={value => {reset(); setGrade(value)}} nearest={writtenPlaces} origin={origin}/>}
-          <div hidden={mode !== 'manual'}>
+          {chamberExam && <ChamberVenues directory={directory} onDirectory={setDirectory} grade={grade} onGrade={value => {reset(); setGrade(value)}} nearest={writtenPlaces} origin={origin}/>}
+          {menu === 'manual' && <div>
             <div className="field-label">후보 목적지 <small>{destinations.length} / 5</small></div>
             <div className="fields">{destinations.map(({key, place},i) => <PlacePicker key={key} label={'목적지 '+(i+1)} value={place} blocked={[...catalog.values()].filter(p => p !== place)} color={colors[i]}
               removable={destinations.length > 2 ? () => edit(destinations.filter((_,index) => index !== i)) : undefined}
               onChange={value => edit(destinations.map((v,index) => index === i ? {key, place: value} : v))}/>)}</div>
             {destinations.length < 5 && <button type="button" className="add" onClick={() => edit([...destinations,{key: nextRow.current++, place: null}])}><Plus size={15}/> 목적지 추가</button>}
-          </div>
+          </div>}
         </div>
-        <button className="submit" type="submit">{loading ? <LoaderCircle className="spin" size={18}/> : <Search size={18}/>} {loading ? '비교 중…' : '경로 비교하기'}</button>
+        <button className="submit" type="submit">{loading ? <LoaderCircle className="spin" size={18}/> : <Search size={18}/>} {loading ? '비교 중…' : menu === 'exam' ? '시험장 경로 비교하기' : '경로 비교하기'}</button>
       </fieldset>
       {error && <p className="error" role="alert">{error}</p>}
     </form>
