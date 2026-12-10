@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import venueData from './chamberVenues.json'
-import { nearestPlaces } from './nearestPlaces'
+import { writtenCandidates } from './nearestPlaces'
 import type { Place } from './transit'
 
 interface Venue {
@@ -19,10 +19,7 @@ const regions = ['특별광역시','경기도','강원특별자치도','충청�
 type Subject = 'written' | 'practical'
 
 export function nearestWrittenVenues(origin: Place | null, grade: number): Place[] {
-  const located = venues.flatMap(({id, name, address, lat, lng, written}) =>
-    written.includes(grade) && typeof lat === 'number' && typeof lng === 'number'
-      ? [{id, name, address, lat, lng}] : [])
-  return nearestPlaces(origin, located)
+  return writtenCandidates(origin, grade, venues)
 }
 
 export function ChamberVenues({grade, onGrade, origin, nearest}: {
